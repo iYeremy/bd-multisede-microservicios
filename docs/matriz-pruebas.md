@@ -6,7 +6,8 @@ Cada prueba con lo que se esperaba y lo que **de verdad** salió. Hay dos grupos
 
 1. **Pruebas de la base de datos** (`sql/08_pruebas/pruebas.sql`): restricciones, fragmentos,
    permisos y aislamiento entre instancias. Salida completa en [`evidencias.txt`](evidencias.txt)
-   (local) y [`evidencias-neon.txt`](evidencias-neon.txt) (Neon): dan **exactamente lo mismo**.
+   (local) y [`evidencias-neon.txt`](evidencias-neon.txt) (Neon): dan los mismos resultados; lo que
+   cambia son las cadenas de conexión y los tiempos.
 2. **Pruebas del backend** (`scripts/probar_backend.sh` y `go test`): lo mismo visto desde la
    aplicación. Salida en [`evidencias-backend.txt`](evidencias-backend.txt).
 

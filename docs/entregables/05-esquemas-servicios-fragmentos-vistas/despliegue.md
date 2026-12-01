@@ -2,6 +2,9 @@
 
 Proyecto final de Bases de Datos · Comercializadora Andina S.A.S.
 
+> Esta guía es complementaria. Para ejecutar la parte académica en local basta el manual de ejecución;
+> aquí se documenta además cómo se levantó todo en Docker, Neon y Azure.
+
 Cada microservicio tiene **su propia instancia** de PostgreSQL: un servidor aparte, con sus
 propios usuarios y su propia contraseña. No solo una base aparte: un servidor aparte.
 
@@ -289,7 +292,7 @@ ruta. Además da HTTPS sin certificado propio y no hace falta abrir el puerto 80
 | Prueba 11.3 | `CONNECT` de cada rol en las 6 bases | Desde reportes se le pregunta por `dblink` a cada instancia qué usuarios tiene |
 
 Lo que **no** cambió: las tablas, los datos, las vistas, las 20 consultas y sus resultados (dan
-exactamente lo mismo).
+los mismos resultados).
 
 ## 8. Seguridad
 

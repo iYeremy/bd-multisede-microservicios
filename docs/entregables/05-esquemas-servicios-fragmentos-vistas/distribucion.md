@@ -191,7 +191,7 @@ quitan al terminar.
 ### Vistas materializadas
 
 Las vistas de reportes son **materializadas**: ejecutan su consulta y **guardan el resultado**.
-Se actualizan con `REFRESH` cada X minutos (`sql/05_reportes/refrescar.sql`, programado con cron).
+Se actualizan con `REFRESH` cada 5 minutos, configurable en `REFRESCO_MINUTOS` (`sql/05_reportes/refrescar.sql`, programado con cron).
 
 - Leer un reporte no va por `dblink` a las otras bases cada vez.
 - Si una base se cae, el reporte sigue mostrando lo último que guardó.
@@ -208,8 +208,9 @@ Reconstruyen la tabla completa juntando los 4 fragmentos con **`UNION ALL`**:
 | `vista_pedidos_consolidado` | los 4 `ped_*` |
 | `vista_detalle_pedido_consolidado` | los 4 `det_ped_*` |
 
-- **`UNION ALL` y no `UNION`:** `UNION` busca y quita repetidos, y aquí no puede haber (el `CHECK` ya
-  lo impide). Sería trabajo perdido.
+- **`UNION ALL` y no `UNION`:** `UNION` busca y quita repetidos, pero aquí no los hay: el `CHECK`
+  garantiza que cada fila quede en el fragmento de su sede y la PK evita los duplicados dentro de
+  cada fragmento. Sería trabajo perdido.
 - **Procedencia:** cada fila trae una columna `fragmento` que dice de qué base y tabla viene, por
   ejemplo `andina_ventas.ped_cali`.
 
@@ -257,8 +258,8 @@ esté en el fragmento de la sede (pruebas 9.9a a 9.9d).
 ## 5. Lo que hay que tener en cuenta
 
 - **dblink acopla reportes a los demás servicios:** si catálogo cambia una columna, las vistas de
-  reportes se rompen. Es la versión más simple de explicar. La alternativa donde ninguna base se
-  conecta a otra (un ETL por CSV) está en la rama `feat/microservicios-reales`.
+  reportes se rompen. Es la versión más simple de explicar. La alternativa sin este acople sería un
+  ETL por CSV; no se usa porque aquí interesa resolverlo con SQL.
 - **Cada servicio tiene su propia instancia:** si una se cae, las demás siguen funcionando. Reportes
   sigue mostrando lo último que guardó, y el refresco falla hasta que la instancia vuelva.
 - **Reportes guarda usuario y contraseña de las otras instancias** (en la tabla privada
