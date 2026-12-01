@@ -52,7 +52,7 @@ Diseñar e implementar en PostgreSQL la capa de datos de un sistema comercial mu
 
 ## 3. Alcance
 
-El proyecto cubre el diseño y la implementación en PostgreSQL de las bases de datos de cada microservicio, el backend que las usa y su despliegue en la nube. Ya está terminada la capa de datos (bases, tablas, datos, `dblink` hacia reportes, vistas materializadas, roles, consultas y pruebas) y el backend (gateway y 6 servicios, probados en local, en Docker y contra Neon). El backend también está desplegado: en una VM de Azure, contra las bases en Neon. Falta el front.
+El proyecto cubre el diseño y la implementación en PostgreSQL de las bases de datos de cada microservicio, el backend que las usa y su despliegue en la nube. Ya está terminada la capa de datos (bases, tablas, datos, `dblink` hacia reportes, vistas materializadas, roles, consultas y pruebas) y el backend (gateway y 6 servicios, probados en local, en Docker y contra Neon). El backend también está desplegado: en una VM de Azure, contra las bases en Neon.
 
 ### 3.1 Sedes y almacenes
 
