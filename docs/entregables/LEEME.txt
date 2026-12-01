@@ -1,0 +1,17 @@
+NOTA RÁPIDA PARA REVISAR O EJECUTAR
+
+hola profe, elabore una miniguia para ahorrar tiempo para la ejecucion y para ver los MDs.
+
+
+Para leer la documentación:
+- Lo más cómodo es abrir el repositorio en GitHub (https://github.com/iYeremy/bd-multisede-microservicios/tree/main/docs/entregables) o usar un editor con vista previa Markdown: VS Code, Typora u Obsidian. Esto ya que hay tablas, encabezados, graficos entre varias herramientas utilizadas con MD 
+- Lee las carpetas 01 a 15 en orden.
+- Los .png se abren directo y los .html de los diagramas se abren en el navegador (el png y el html son lo mismo, recomiendo ver el png)
+
+Para ejecutar:
+- Los comandos están pensados para una terminal tipo Linux/macOS.
+- En Windows usa Git Bash o WSL; CMD y PowerShell clásico no ejecutan los .sh directo.
+- Ejecutar los comandos desde la raíz del repo, por ejemplo: scripts/correr.sh config/local.env.
+- Los scripts SQL van con psql; pgAdmin sirve para mirar las bases, no para ejecutar run_all.sql.
+
+Gracias profe
