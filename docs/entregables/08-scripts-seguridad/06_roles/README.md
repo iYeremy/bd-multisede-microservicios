@@ -60,7 +60,7 @@ Cada rol solo existe en las instancias que tienen una x:
 | rol_compras | x | | x | | | x |
 | rol_vendedor | x | | | | x | |
 | rol_auditor | x | x | x | x | x | x |
-| svc_\<servicio\> | solo la instancia de su servicio |||||
+| svc_\<servicio\> | solo su servicio | solo su servicio | solo su servicio | solo su servicio | solo su servicio | solo su servicio |
 
 ## Qué puede hacer dentro (matriz de permisos)
 
@@ -74,7 +74,7 @@ S = SELECT, I = INSERT, U = UPDATE, D = DELETE.
 | rol_compras | S | – | SIU | – | – | S (1 vista + última actualización) |
 | rol_vendedor | S (productos, clientes) | – | – | – | SIU **solo el fragmento de su sede**; SIU pagos y devoluciones **de su sede**, por las vistas locales (`pagos_bogota`...) | – |
 | rol_auditor | S | S (sin `password_hash`) | S | S | S | S |
-| svc_\<servicio\> | SIU solo en las tablas de su servicio (`svc_reportes`: lee y refresca las vistas) ||||||
+| svc_\<servicio\> | SIU en su servicio | SIU en su servicio | SIU en su servicio | SIU en su servicio | SIU en su servicio | SIU en su servicio; `svc_reportes` lee y refresca las vistas |
 
 **En resumen:**
 - cada servicio solo modifica lo suyo (RN-39);
@@ -113,7 +113,7 @@ S = SELECT, I = INSERT, U = UPDATE, D = DELETE.
   que sí puede usarlas. La prueba 9.1b muestra a gerencia intentándolo.
 - **`GRANT MAINTAIN`** (PostgreSQL 17 o superior): el permiso para hacer `REFRESH` de una vista
   materializada sin ser su dueño. Se le da a `svc_reportes`, para que el backend pueda refrescar los
-  reportes cada X minutos. Por esto el proyecto pide PostgreSQL 17 o superior.
+  reportes cada 5 minutos. Por esto el proyecto pide PostgreSQL 17 o superior.
 
 ## Probar un usuario
 

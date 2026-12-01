@@ -1,5 +1,7 @@
 # Scripts SQL
 
+Estas copias son para lectura; para ejecutar se usa `scripts/correr.sh config/local.env` desde la raíz del repo.
+
 Cada microservicio vive en **su propia instancia** de PostgreSQL. Todo se corre de una con:
 
 ```bash
@@ -54,11 +56,12 @@ reportes:
 - **Inventarios y pedidos van partidos por sede** (fragmentación horizontal): una tabla por sede con
   `CHECK (id_sede = n)`.
 - **Reportes usa `dblink`** para traer los datos de las otras bases, y los guarda en **vistas
-  materializadas** que se refrescan cada X minutos (`05_reportes/refrescar.sql`).
+  materializadas** que se refrescan cada 5 minutos, configurable en `REFRESCO_MINUTOS`
+  (`05_reportes/refrescar.sql`).
 
 > Esta es la versión con `dblink`, más simple de explicar. Rompe un poco el aislamiento entre
-> servicios: reportes depende de las tablas de los demás. La versión donde ninguna base se conecta a
-> otra (un ETL por CSV) está en la rama `feat/microservicios-reales`.
+> servicios: reportes depende de las tablas de los demás. La alternativa sin este acople sería un ETL
+> por CSV; aquí se prefirió resolverlo con SQL.
 
 ## Comandos de psql que aparecen (no son SQL)
 
@@ -86,7 +89,7 @@ existe, se omite"). Solo dura en esa conexión.
 |---|---|---|
 | `dblink` y las conexiones guardadas (`remoto.servidor(...)`) | reportes, datos de prueba | `03_dblink/` |
 | Vistas materializadas, `REFRESH`, `WITH NO DATA` | reportes | `05_reportes/` |
-| Programar el refresco cada X minutos (`cron`) | reportes | `05_reportes/` |
+| Programar el refresco cada 5 minutos, configurable en `REFRESCO_MINUTOS` (`cron`) | reportes | `05_reportes/` |
 | `GRANT MAINTAIN` (PostgreSQL 17+) | roles | `06_roles/` |
 | `COALESCE` | vistas, consultas | `07_consultas/` |
 | `setseed`, `generate_series`, tablas temporales | datos de prueba | `04_datos/` |

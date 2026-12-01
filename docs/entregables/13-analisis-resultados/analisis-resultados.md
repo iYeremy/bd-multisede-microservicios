@@ -4,9 +4,9 @@ Proyecto final de Bases de Datos · Comercializadora Andina S.A.S.
 
 Este documento interpreta lo que **dicen** las 20 consultas sobre el negocio y justifica las
 decisiones de distribución. El **cómo** está hecha cada consulta (qué JOIN, qué CTE, qué función de
-ventana) está en [`sql/07_consultas/README.md`](../../../sql/07_consultas/README.md), y la salida completa
-en [`evidencias.txt`](../../evidencias.txt). La matriz de pruebas está en
-[`matriz-pruebas.md`](../../matriz-pruebas.md).
+ventana) está en [`07_consultas/README.md`](../11-scripts-consultas/07_consultas/README.md), y la salida
+completa en [`evidencias.txt`](../12-resultados-evidencias/evidencias.txt). La matriz de pruebas está en
+[`matriz-pruebas.md`](../12-resultados-evidencias/matriz-pruebas.md).
 
 **Antes de leer los números:**
 - Los datos son de prueba, generados con una semilla fija: siempre salen iguales. Sirven para que
@@ -103,9 +103,10 @@ de cada uno.
 
 El CEDI concentra el **64 %** de las unidades, el **40 %** de las ventas y el **79 %** de las
 órdenes de compra: compra para todos y después reparte. Entre las sedes de venta, Bogotá es la que
-más vende. Los totales coinciden **exactamente** con los de las fuentes (prueba 10); si se hiciera
-con un solo `JOIN`, las ventas saldrían en $179.923.155, **3,7 veces** el valor real, porque cada
-pedido se repetiría por cada orden de compra y cada transferencia de su sede.
+más vende. Los totales coinciden **exactamente** con los de las fuentes (prueba 10). El contraejemplo
+de la prueba 10b es más concreto: al unir `vista_pedidos_consolidado` con
+`vista_detalle_pedido_consolidado`, cada pedido aparece una vez por cada línea de detalle y su total
+se suma varias veces. Por eso las ventas salen en $179.923.155, **3,7 veces** el valor real.
 
 ---
 
@@ -142,14 +143,19 @@ problema no es la categoría completa sino dos productos: probablemente un lote 
 ### Consulta 11. Cumplimiento de proveedores
 | Proveedor | Recibidas | A tiempo | Retraso promedio |
 | --- | --- | --- | --- |
-| Bebidas Andinas | 5 | **0** | 6,6 días |
-| Importadora El Puerto | 4 | **0** | 5,0 días |
-| Químicos del Caribe | 5 | **5** | 0 |
-| Alimentos del Valle | 4 | 4 | 0 |
-| Lácteos de la Montaña | 4 | 4 | 0 |
+| Bebidas Andinas S.A. | 5 | **0** | 6,6 días |
+| Importadora El Puerto Ltda. | 4 | **0** | 5,0 días |
+| Granos y Cereales del Huila S.A. | 4 | 1 | 0,75 días |
+| Comercial Santander Ltda. | 3 | 1 | 0,67 días |
+| Distribuidora La Sabana Ltda. | 5 | 2 | 0,60 días |
+| Higiene Total S.A.S. | 4 | 2 | 0,50 días |
+| Papelera Nacional S.A.S. | 4 | 3 | 0,25 días |
+| Alimentos del Valle S.A.S. | 4 | 4 | 0 |
+| Lácteos de la Montaña S.A.S. | 4 | 4 | 0 |
+| Químicos del Caribe S.A. | 5 | 5 | 0 |
 
-**Lectura:** dos proveedores nunca cumplen la fecha y tres cumplen siempre. Es el dato para
-negociar plazos o cambiar de proveedor.
+**Lectura:** dos proveedores nunca cumplen, tres cumplen siempre y cinco cumplen solo algunas veces.
+Es el dato para negociar plazos o cambiar de proveedor.
 
 ### Consulta 12. Compras pendientes de recibir (16 órdenes, 1.915 unidades)
 13 órdenes llegaron a medias (`PARCIAL`) y 3 no han llegado (`EMITIDA`). En las 40 líneas de las
@@ -208,6 +214,10 @@ ventas sigue mostrando pedidos y solo no deja crear nuevos).
 ### Reportes: `dblink` + vistas materializadas
 - Una consulta no puede leer otra base, así que reportes trae los datos con `dblink` y los guarda
   en **vistas materializadas** que se refrescan cada pocos minutos.
+- Las **13 vistas del enunciado/consolidadas** (10 del enunciado + 3 que juntan fragmentos) están
+  dentro de un total de **14 materializadas**: la que falta es `vista_ultima_actualizacion`.
+  `parametros` es una vista normal aparte, como se explica en el
+  [entregable 10](../10-scripts-vistas/05_reportes/README.md).
 - **Ventaja:** los reportes no cargan a las bases operativas en cada consulta, y si una instancia
   está caída, los reportes siguen mostrando lo último que se trajo.
 - **Costo, aceptado a propósito:** los reportes pueden ir unos minutos atrasados (**consistencia

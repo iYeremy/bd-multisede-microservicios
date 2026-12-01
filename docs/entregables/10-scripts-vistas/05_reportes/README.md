@@ -5,7 +5,7 @@ de las otras bases con `dblink` (ver `03_dblink/`).
 
 | Archivo | Qué hace |
 |---|---|
-| `vistas.sql` | Crea las 14 vistas: 3 que juntan los fragmentos, las 10 del enunciado y la hora del último refresco (más `parametros`) |
+| `vistas.sql` | Crea 14 vistas materializadas + `parametros` (vista normal): 3 que juntan los fragmentos, las 10 del enunciado y la hora del último refresco |
 | `refrescar.sql` | Pone los reportes al día: `REFRESH` de todas las vistas, en orden |
 
 ## Vista normal vs vista materializada
@@ -17,7 +17,7 @@ de las otras bases con `dblink` (ver `03_dblink/`).
   `REFRESH MATERIALIZED VIEW`.
 
 Casi todas las vistas de reportes son materializadas. Así:
-- es "la vista que se va actualizando cada X tiempo": se refresca cada X minutos con `refrescar.sql`;
+- es "la vista que se va actualizando cada 5 minutos": se refresca cada 5 minutos con `refrescar.sql`;
 - leer un reporte no tiene que ir por `dblink` a las otras bases cada vez: `dblink` solo trabaja al
   refrescar;
 - si una base se cae, los reportes siguen mostrando lo último que se guardó.
@@ -55,7 +55,8 @@ Se lee como un `JOIN` normal con la tabla `p`: lo único raro es que `p` viene d
   - La columna `fragmento` dice de qué base y tabla viene cada fila (`andina_ventas.ped_cali`). La
     sección 6 del enunciado pide que se vea la procedencia.
   - **`UNION ALL` y no `UNION`:** `UNION` quita repetidos, y para eso tiene que compararlo todo. Aquí
-    no puede haber repetidos (el `CHECK` de cada fragmento lo impide), así que sería trabajo perdido.
+    no hace falta: la `PK` evita repetidos dentro de cada fragmento, y el `CHECK` garantiza que cada
+    fragmento tenga solo las filas de su sede.
 
 ## b. las 10 vistas del enunciado
 
@@ -66,7 +67,7 @@ Se lee como un `JOIN` normal con la tabla `p`: lo único raro es que `p` viene d
 | 3. `vista_productos_sin_inventario` | Productos activos sin registro en alguna sede | `CROSS JOIN` arma todas las parejas producto-sede y `NOT EXISTS` deja las que no están en ningún fragmento |
 | 4. `vista_ventas_mensuales_por_sede` | Ventas confirmadas por sede y mes | `date_trunc('month', fecha)` lleva cada fecha al día 1 de su mes, para agrupar por mes |
 | 5. `vista_pedidos_pendientes` | Pedidos pendientes y cuántos días llevan | Restar dos `DATE` da los días. `CROSS JOIN parametros` (una sola fila) le pega la fecha de corte a cada pedido |
-| 6. `vista_saldos_pendientes` | Total, pagado y saldo de cada pedido | Los pagos se suman **primero** por pedido y después se unen, así un pedido con varios pagos no se repite. `LEFT JOIN` deja los pedidos sin pagos, y `COALESCE(pagado, 0)` cambia su `NULL` por 0 |
+| 6. `vista_saldos_pendientes` | Total, pagado y saldo de cada pedido con saldo por pagar | Los pagos se suman **primero** por pedido y después se unen, así un pedido con varios pagos no se repite. `LEFT JOIN` deja los pedidos sin pagos, y `COALESCE(pagado, 0)` cambia su `NULL` por 0 |
 | 7. `vista_compras_pendientes` | Solicitado vs recibido por orden y producto | El mismo patrón de la 6: sumar primero, `LEFT JOIN` y `COALESCE` |
 | 8. `vista_transferencias_en_transito` | Traslados despachados y sin recibir | Almacenes y sedes se unen **dos veces** con alias distintos (`ao`/`so` para el origen, `ad`/`sd` para el destino), porque una transferencia tiene dos almacenes |
 | 9. `vista_devoluciones_por_producto` | Unidades vendidas, devueltas y % | Usa `WITH` (CTE): `vendidas` y `devueltas` se calculan aparte y luego se unen por producto |
@@ -74,10 +75,11 @@ Se lee como un `JOIN` normal con la tabla `p`: lo único raro es que `p` viene d
 
 ### El reporte corporativo y el conteo duplicado
 
-Si se unen pedidos, inventario y compras en un solo `JOIN`, cada pedido se repite una vez por cada
-fila del otro lado, y las sumas salen infladas. Por eso **cada fuente se resume aparte** (una CTE por
-fuente, con una fila por sede) y al final se juntan por sede. La prueba 10 de `08_pruebas/` comprueba
-que los totales cuadran, y muestra el contraejemplo con el `JOIN` directo.
+El reporte corporativo **resume cada fuente aparte** (una CTE por fuente, con una fila por sede) y
+al final junta esos resúmenes por sede. La prueba 10 de `08_pruebas/` comprueba que los totales
+cuadran y muestra el contraejemplo: al unir `vista_pedidos_consolidado` con
+`vista_detalle_pedido_consolidado` en un solo `JOIN`, cada pedido se repite por cada línea de detalle
+y las ventas salen infladas ($179.923.155, 3,7 veces el valor real).
 
 - `COUNT(CASE WHEN ... THEN 1 END)`: cuenta solo las filas que cumplen la condición (las demás dan
   `NULL`, y `COUNT` no cuenta los `NULL`).
@@ -104,7 +106,7 @@ empezó la transacción.)
   responde, el refresco falla entero y quedan los reportes anteriores.
 - Mientras refresca, las vistas quedan bloqueadas para leer un momento (con estos datos, casi nada).
   `REFRESH ... CONCURRENTLY` evitaría eso, pero exige un índice `UNIQUE`, que no vimos.
-- **Cada X minutos** (no visto en clase): con `cron` en el servidor.
+- **Cada 5 minutos** (no visto en clase): con `cron` en el servidor.
   ```
   */5 * * * * psql -U postgres -d andina_reportes -f /ruta/del/proyecto/sql/05_reportes/refrescar.sql
   ```

@@ -19,7 +19,7 @@ Cada microservicio tiene su **propia instancia de PostgreSQL** con su base (`and
 
 ### Las tres formas en que una tabla apunta a otra
 
-![Las tres formas en que una tabla apunta a otra](../../diagramas/04_diccionario/referencias.png)
+![Las tres formas en que una tabla apunta a otra](diagramas-diccionario/referencias.png)
 
 | Caso | Marca | Ejemplo | Quién garantiza que exista |
 | --- | --- | --- | --- |
@@ -229,7 +229,7 @@ Existencias por sede, almacén y producto (RN-15). Son **cuatro tablas físicas 
 | inv_cali | `id_sede = 3` | Cali |
 | inv_cedi | `id_sede = 4` | CEDI Funza |
 
-![Fragmentación del inventario y su reconstrucción con UNION ALL](../../diagramas/04_diccionario/fragmentacion.png)
+![Fragmentación del inventario y su reconstrucción con UNION ALL](diagramas-diccionario/fragmentacion.png)
 
 Las cuatro tienen exactamente las mismas columnas; cada fila está en un solo fragmento porque el `CHECK` no deja meter filas de otra sede. Lo mismo pasa con `pedidos_venta` (`ped_*`) y `detalle_pedido` (`det_ped_*`).
 
@@ -242,7 +242,7 @@ Las cuatro tienen exactamente las mismas columnas; cada fila está en un solo fr
 | stock_minimo | INTEGER | No | | | `>= 0` (RN-16) | Nivel bajo el cual se genera alerta (RN-18) |
 | fecha_actualizacion | TIMESTAMP | No | | `now()` | | Última actualización del registro |
 
-La redundancia de `id_sede` se justifica en [`normalizacion.md`](../../normalizacion.md), sección 4.1.
+La redundancia de `id_sede` se justifica en [`normalizacion.md`](normalizacion.md), sección 4.1.
 
 ### 4.2 transferencias
 Traslados de mercancía entre almacenes.
@@ -288,7 +288,7 @@ Pedidos de venta. Son **cuatro tablas físicas con la misma estructura**, una po
 ### 5.2 det_ped_bogota, det_ped_medellin, det_ped_cali, det_ped_cedi (fragmentos de `detalle_pedido`)
 Productos de cada pedido (RN-26). Se fragmentan con la **misma condición** que los pedidos (**fragmentación derivada**), así cada detalle queda en el mismo fragmento que su pedido y se enlaza con una FK local:
 
-![Fragmentación derivada: cada detalle va con su pedido](../../diagramas/04_diccionario/fragmentacion_derivada.png)
+![Fragmentación derivada: cada detalle va con su pedido](diagramas-diccionario/fragmentacion_derivada.png)
 
 Cada par está unido por una FK compuesta `(id_sede, id_pedido)`, que solo funciona porque el detalle y su pedido están siempre en la misma sede (y en la misma base).
 

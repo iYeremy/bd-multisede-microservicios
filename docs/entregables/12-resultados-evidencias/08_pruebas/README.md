@@ -14,7 +14,7 @@ varias bases).
   - `\set ON_ERROR_ROLLBACK on`: dentro de una transacción, deshace solo la instrucción que falló.
     Sin esto, el primer error "rompe" la transacción y todo lo que sigue también falla.
 
-  Al final las deja como estaban.
+  Al final no quedan como estaban: el script termina con `ON_ERROR_ROLLBACK off` y `ON_ERROR_STOP on`, es decir, pararía en el primer error y no desharía solo la instrucción fallida.
 - **`BEGIN ... ROLLBACK` por base:** lo que las pruebas insertan o cambian se deshace al final, así el
   script se puede correr las veces que sea sin ensuciar los datos. Hay uno por base porque una
   transacción no puede abarcar dos bases (y aquí ni siquiera dos servidores).
