@@ -59,7 +59,7 @@ Lo que el sistema **no** hace, o hace de forma simplificada, y por qué:
 | `dblink` entra con el dueño de cada instancia | Tiene más permisos de los que necesita | Lo correcto sería un usuario de solo lectura por instancia; queda como mejora |
 | Los reportes van atrasados | Hasta el siguiente refresco (5 minutos) no muestran lo último | Consistencia eventual, a propósito: los reportes no cargan a las bases del día a día (prueba 12) |
 | No hay triggers | Que una recepción sume al inventario no pasa solo | Son dos bases distintas: un trigger no puede tocar la otra. Es trabajo del backend (supuesto S-10) |
-| El backend solo **escribe pedidos** | Pagos, recepciones, transferencias y estados se consultan pero no se registran desde la aplicación | Alcance: con los pedidos se demuestra el flujo completo entre servicios |
+| El front no tiene formularios de escritura | Pagos, recepciones, transferencias y cambios de estado se pueden hacer por API, pero no desde las pantallas | El alcance del front fue consultar y demostrar la seguridad; las escrituras quedan como siguiente paso |
 | Sesiones y bloqueo de login en memoria | Si identidad se reinicia, todos vuelven a entrar | Con una sola copia de identidad es suficiente |
 | Sin HTTPS | Entre el navegador y la VM el tráfico no va cifrado (de la VM a Neon sí) | Hace falta un dominio y un certificado; se puede agregar con Caddy |
 | Todo el backend en una VM | Si la VM se apaga, se cae todo junto | Es disponibilidad, no arquitectura: cada servicio sigue siendo independiente |
@@ -71,9 +71,9 @@ Lo que el sistema **no** hace, o hace de forma simplificada, y por qué:
 
 Ordenadas de más a menos útiles:
 
-1. **Completar las escrituras del backend:** registrar pagos, recepciones (y que sumen al
-   inventario llamando a inventarios), despachar y recibir transferencias, y cambiar el estado de
-   un pedido.
+1. **Formularios de escritura en el front:** registrar pagos, recepciones, despachos, recepciones
+   de transferencia y cambios de estado de pedido desde las pantallas, usando las rutas que ya
+   existen en el backend.
 2. **Reportes sin `dblink`:** que cada servicio publique sus cambios (eventos) y reportes los
    guarde en sus propias tablas. Así reportes dejaría de depender de las tablas de los demás.
 3. **Un usuario de solo lectura** en cada instancia, solo para reportes.

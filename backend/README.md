@@ -66,10 +66,17 @@ alguien entra, identidad lo cambia por **bcrypt**.
 | GET | `/api/identidad/auditoria` | AUDITOR, ADMIN | últimos accesos |
 | GET | `/api/catalogo/productos`, `/clientes`, `/sedes` | según la ruta | datos maestros |
 | GET | `/api/inventarios/mi-sede[?bajos=true]` | INVENTARIO, ADMIN | el fragmento `inv_<sede>` |
-| GET | `/api/inventarios/transferencias` | INVENTARIO, ADMIN | traslados |
+| GET | `/api/inventarios/transferencias[/{id}]` | INVENTARIO, ADMIN | traslados, con su detalle |
+| POST | `/api/inventarios/transferencias/{id}/despachar` | INVENTARIO, ADMIN | `SOLICITADA → DESPACHADA` y descuenta el origen |
+| POST | `/api/inventarios/transferencias/{id}/recibir` | INVENTARIO, ADMIN | `DESPACHADA → RECIBIDA`, suma al destino; cuerpo opcional `{"lineas":[{"id_producto","cantidad_recibida"}]}` |
 | GET | `/api/compras/ordenes[/{id}]` | COMPRAS, ADMIN | órdenes, con lo pedido y lo recibido |
+| POST | `/api/compras/ordenes/{id}/recepciones` | COMPRAS, ADMIN | `{"lineas":[{"id_producto","cantidad_recibida"}]}`; deja la orden `PARCIAL` o `RECIBIDA` |
+| POST | `/api/compras/ordenes/{id}/recepciones/{id_recepcion}/inventario` | COMPRAS, ADMIN | reintenta el ingreso al inventario sin duplicar stock |
 | GET | `/api/ventas/pedidos[/{id}]` | VENDEDOR, ADMIN | pedidos del fragmento `ped_<sede>` |
 | POST | `/api/ventas/pedidos` | VENDEDOR | `{"id_cliente", "productos":[{"id_producto","cantidad"}]}` |
+| GET | `/api/ventas/pedidos/{id}/pagos` | VENDEDOR, ADMIN | pagos y saldo pendiente |
+| POST | `/api/ventas/pedidos/{id}/estado` | VENDEDOR, ADMIN | `{"estado"}`; solo `PENDIENTE → CONFIRMADO → ENTREGADO` o `ANULADO` |
+| POST | `/api/ventas/pagos` | VENDEDOR, ADMIN | `{"id_pedido","valor_centavos","medio_pago","estado"?}`; el estado por defecto es `CONFIRMADO` |
 | GET | `/api/reportes[/{vista}]` | GERENCIA, AUDITOR, ADMIN (+ algunas INVENTARIO y COMPRAS) | las vistas materializadas |
 | POST | `/api/reportes/refrescar` | ADMIN | `REFRESH` ahora |
 | GET | `/salud` | público | estado de los 6 servicios |
@@ -77,6 +84,10 @@ alguien entra, identidad lo cambia por **bcrypt**.
 
 El ADMINISTRADOR puede pedir otra sede con `?sede=N`. Para los demás, la sede **siempre** sale de
 la sesión.
+
+Las escrituras que cruzan servicios son **idempotentes donde importa**: una recepción de compras se
+manda a inventarios con la referencia `recepcion:<id>`. Si inventarios estaba caído, la recepción
+queda guardada y se puede reintentar; si el reintento se repite, el ingreso se aplica una sola vez.
 
 ## Carpetas
 
@@ -129,7 +140,6 @@ mostrar (`#/pedidos`, `#/reportes/vista_...`), y cada pantalla le pide sus datos
 
 ## Lo que no hace (todavía)
 
-- Solo escribe **pedidos**. Pagos, recepciones, transferencias y cambios de estado solo se leen.
 - Las **sesiones** y el bloqueo de login viven en la memoria de identidad: si se reinicia, todos
   vuelven a iniciar sesión. Con varias copias de identidad habría que guardarlas en una base o en
   Redis.

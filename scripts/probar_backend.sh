@@ -73,6 +73,79 @@ como vendedor_cali "cliente que no existe"                  400 -X POST "$G/api/
 como vendedor_cali "producto repetido"                      400 -X POST "$G/api/ventas/pedidos" -d '{"id_cliente":5,"productos":[{"id_producto":1,"cantidad":1},{"id_producto":1,"cantidad":1}]}'
 como gerente_general "gerencia no crea pedidos"             403 -X POST "$G/api/ventas/pedidos" -d '{"id_cliente":5,"productos":[{"id_producto":1,"cantidad":1}]}'
 
+echo "== escrituras de ventas: pagos y estado"
+como vendedor_cali "pago con medio invalido"                400 -X POST "$G/api/ventas/pagos" -d "{\"id_pedido\":$ID,\"valor_centavos\":1000,\"medio_pago\":\"BITCOIN\"}"
+como vendedor_cali "registrar un pago"                      201 -X POST "$G/api/ventas/pagos" -d "{\"id_pedido\":$ID,\"valor_centavos\":5000,\"medio_pago\":\"EFECTIVO\"}"
+como vendedor_cali "los pagos y el saldo se ven"            200 "$G/api/ventas/pedidos/$ID/pagos"
+como vendedor_cali "un pago no puede superar el saldo"      409 -X POST "$G/api/ventas/pagos" -d "{\"id_pedido\":$ID,\"valor_centavos\":999999999,\"medio_pago\":\"EFECTIVO\"}"
+como vendedor_cali "estado que no existe"                   400 -X POST "$G/api/ventas/pedidos/$ID/estado" -d '{"estado":"VOLANDO"}'
+como vendedor_cali "confirmar el pedido"                    200 -X POST "$G/api/ventas/pedidos/$ID/estado" -d '{"estado":"CONFIRMADO"}'
+como vendedor_cali "no se puede volver a PENDIENTE"         409 -X POST "$G/api/ventas/pedidos/$ID/estado" -d '{"estado":"PENDIENTE"}'
+como vendedor_cali "entregar el pedido"                     200 -X POST "$G/api/ventas/pedidos/$ID/estado" -d '{"estado":"ENTREGADO"}'
+como admin_andina  "un pedido entregado no se anula"        409 -X POST "$G/api/ventas/pedidos/$ID/estado" -d '{"estado":"ANULADO"}'
+
+echo "== escrituras de compras: recepciones"
+curl -s -b "$TMP/compras_cedi" "$G/api/compras/ordenes?estado=EMITIDA" > "$TMP/ordenes.json"
+ORD=$(python3 -c "import json; d=json.load(open('$TMP/ordenes.json')); print(d['ordenes'][0]['id_orden_compra'] if d['ordenes'] else 0)" 2>/dev/null || echo 0)
+if [ "$ORD" != "0" ]; then
+    curl -s -b "$TMP/compras_cedi" "$G/api/compras/ordenes/$ORD" > "$TMP/orden.json"
+    read -r PROD ALMACEN PEND <<<"$(python3 -c "
+import json
+d = json.load(open('$TMP/orden.json'))
+l = next(x for x in d['lineas'] if x['cantidad_pendiente'] > 0)
+print(l['id_producto'], d['orden']['id_almacen_destino'], l['cantidad_pendiente'])" 2>/dev/null)"
+    antes=0
+    for s in 1 2 3 4; do
+        n=$(curl -s -b "$TMP/admin_andina" "$G/api/inventarios/mi-sede?sede=$s" |
+            python3 -c "import json,sys; d=json.load(sys.stdin); print(sum(x['existencia_actual'] for x in d['existencias'] if x['id_producto']==$PROD and x['id_almacen']==$ALMACEN))" 2>/dev/null || echo 0)
+        antes=$((antes + n))
+    done
+    como compras_cedi "no se recibe mas de lo pendiente"        400 -X POST "$G/api/compras/ordenes/$ORD/recepciones" -d "{\"lineas\":[{\"id_producto\":$PROD,\"cantidad_recibida\":$((PEND + 1))}]}"
+    como compras_cedi "producto que no esta en la orden"        400 -X POST "$G/api/compras/ordenes/$ORD/recepciones" -d '{"lineas":[{"id_producto":99999,"cantidad_recibida":1}]}'
+    como compras_cedi "recepcion de 1 unidad"                   201 -X POST "$G/api/compras/ordenes/$ORD/recepciones" -d "{\"lineas\":[{\"id_producto\":$PROD,\"cantidad_recibida\":1}]}"
+    REC=$(python3 -c "import json; print(json.load(open('$TMP/cuerpo'))['recepcion']['id_recepcion'])" 2>/dev/null || echo 0)
+    despues=0
+    for s in 1 2 3 4; do
+        n=$(curl -s -b "$TMP/admin_andina" "$G/api/inventarios/mi-sede?sede=$s" |
+            python3 -c "import json,sys; d=json.load(sys.stdin); print(sum(x['existencia_actual'] for x in d['existencias'] if x['id_producto']==$PROD and x['id_almacen']==$ALMACEN))" 2>/dev/null || echo 0)
+        despues=$((despues + n))
+    done
+    if [ "$despues" -eq "$((antes + 1))" ]; then
+        OK=$((OK + 1)); echo "  ok     la recepcion sumo 1 al inventario ($antes -> $despues)"
+    else
+        FALLAS=$((FALLAS + 1)); echo "  FALLA  inventario del producto $PROD: $antes -> $despues (se esperaba $((antes + 1)))"
+    fi
+    como compras_cedi "reintentar el ingreso es idempotente"    200 -X POST "$G/api/compras/ordenes/$ORD/recepciones/$REC/inventario"
+    como compras_cedi "y repetir el reintento tampoco suma"     200 -X POST "$G/api/compras/ordenes/$ORD/recepciones/$REC/inventario"
+    tras=0
+    for s in 1 2 3 4; do
+        n=$(curl -s -b "$TMP/admin_andina" "$G/api/inventarios/mi-sede?sede=$s" |
+            python3 -c "import json,sys; d=json.load(sys.stdin); print(sum(x['existencia_actual'] for x in d['existencias'] if x['id_producto']==$PROD and x['id_almacen']==$ALMACEN))" 2>/dev/null || echo 0)
+        tras=$((tras + n))
+    done
+    if [ "$tras" -eq "$despues" ]; then
+        OK=$((OK + 1)); echo "  ok     el reintento no duplico el stock ($tras)"
+    else
+        FALLAS=$((FALLAS + 1)); echo "  FALLA  el reintento duplico stock: $despues -> $tras"
+    fi
+else
+    FALLAS=$((FALLAS + 1)); echo "  FALLA  no hay ordenes EMITIDA para probar la recepcion"
+fi
+
+echo "== escrituras de inventarios: transferencias"
+curl -s -b "$TMP/admin_andina" "$G/api/inventarios/transferencias?estado=SOLICITADA" > "$TMP/transferencias.json"
+TR=$(python3 -c "import json; d=json.load(open('$TMP/transferencias.json')); print(d['transferencias'][0]['id_transferencia'] if d['transferencias'] else 0)" 2>/dev/null || echo 0)
+if [ "$TR" != "0" ]; then
+    como inventario_cali "inventario no despacha de otra sede"  403 -X POST "$G/api/inventarios/transferencias/$TR/despachar"
+    como admin_andina    "despachar la transferencia $TR"       200 -X POST "$G/api/inventarios/transferencias/$TR/despachar"
+    como admin_andina    "no se despacha dos veces"             409 -X POST "$G/api/inventarios/transferencias/$TR/despachar"
+    como admin_andina    "recibir con producto ajeno"           400 -X POST "$G/api/inventarios/transferencias/$TR/recibir" -d '{"lineas":[{"id_producto":99999,"cantidad_recibida":1}]}'
+    como admin_andina    "recibir la transferencia"             200 -X POST "$G/api/inventarios/transferencias/$TR/recibir"
+    como admin_andina    "no se recibe dos veces"               409 -X POST "$G/api/inventarios/transferencias/$TR/recibir"
+else
+    FALLAS=$((FALLAS + 1)); echo "  FALLA  no hay transferencias SOLICITADA para probar"
+fi
+
 echo "== reportes: consistencia eventual"
 como admin_andina "refrescar ahora (admin)"                 200 -X POST "$G/api/reportes/refrescar"
 como gerente_general "el pedido nuevo ya esta en reportes"  200 "$G/api/reportes/vista_pedidos_consolidado?sede=3&limite=5000"
