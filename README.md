@@ -77,7 +77,6 @@ Y `docker-compose.neon.yml` levanta solo el backend, conectado a las bases de Ne
 | `docs/analisis-resultados.md` | qué dicen las 20 consultas y por qué se distribuyó así (entregable 14) |
 | `docs/matriz-pruebas.md` | cada prueba con lo esperado y lo obtenido (entregable 13) |
 | `docs/conclusiones.md` | cumplimiento de los requisitos, limitaciones y extensiones (entregable 16) |
-| `docs/guion-demo.md` | guion minuto a minuto de la demo y plan B |
 | `docs/charla-arquitectura.md` | resumen de arquitectura para 5 min y preguntas frecuentes |
 | `docs/` | reglas de negocio, normalización, diccionario, manual, evidencias, diagramas |
 
