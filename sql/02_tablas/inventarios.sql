@@ -75,6 +75,14 @@ CREATE TABLE inventarios.detalle_transferencia (
     PRIMARY KEY (id_transferencia, id_producto)
 );
 
+-- ingresos que llegan de otros servicios (por ejemplo, una recepcion de
+-- compras). la referencia es la clave de idempotencia: si el mismo ingreso
+-- se reintenta, se aplica una sola vez y no se suma dos veces al inventario.
+CREATE TABLE inventarios.aplicaciones (
+    referencia VARCHAR(80) PRIMARY KEY,
+    aplicada_en TIMESTAMP NOT NULL DEFAULT now()
+);
+
 -- cada fragmento documenta su condicion
 COMMENT ON TABLE inventarios.inv_bogota            IS 'Responsable: Inventarios y Transferencias. Fragmento de inventario: id_sede = 1 (Sede Bogota)';
 COMMENT ON TABLE inventarios.inv_medellin          IS 'Responsable: Inventarios y Transferencias. Fragmento de inventario: id_sede = 2 (Sede Medellin)';
@@ -82,3 +90,4 @@ COMMENT ON TABLE inventarios.inv_cali              IS 'Responsable: Inventarios 
 COMMENT ON TABLE inventarios.inv_cedi              IS 'Responsable: Inventarios y Transferencias. Fragmento de inventario: id_sede = 4 (CEDI Funza)';
 COMMENT ON TABLE inventarios.transferencias        IS 'Responsable: Inventarios y Transferencias';
 COMMENT ON TABLE inventarios.detalle_transferencia IS 'Responsable: Inventarios y Transferencias';
+COMMENT ON TABLE inventarios.aplicaciones          IS 'Responsable: Inventarios y Transferencias. Idempotencia de ingresos externos';
