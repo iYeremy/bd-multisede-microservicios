@@ -1,15 +1,14 @@
 evidencias del backend (go)
 ===========================
-fecha: 2026-11-17 · go 1.27.4 · postgresql 18
+fecha: 2026-12-04 · go 1.27.4 · postgresql 18
 
-hay tres formas de correr el backend (y una cuarta: en la nube), y todas pasan las mismas pruebas
-(scripts/probar_backend.sh: todo entra por el gateway, como un navegador):
+las pruebas de punta a punta entran por el gateway, como un navegador
+(scripts/probar_backend.sh). la version con escrituras tiene 53 pruebas y se corrio en local:
 
-  1. local: 6 instancias de postgresql como procesos + 7 programas (scripts/backend.sh)
-  2. docker: docker-compose.yml (6 postgres + init + 7 contenedores) -> 30/30 el 2026-11-16,
-     antes de agregar la prueba del bloqueo de login
-  3. docker contra neon: docker-compose.neon.yml (7 contenedores, las bases en neon) -> 31/31
-  4. en la nube: la misma docker-compose.neon.yml en una vm de azure -> 31/31
+  local: 6 instancias de postgresql como procesos + 7 programas (scripts/backend.sh) -> 53/53
+
+la corrida anterior (31 pruebas, sin pagos, recepciones ni transferencias) se hizo ademas con
+docker (bases locales), docker contra neon y la vm de azure contra neon.
 
 el pedido de prueba sale con otro numero en cada ambiente (cada base lleva su propia cuenta).
 
@@ -19,7 +18,9 @@ el pedido de prueba sale con otro numero en cada ambiente (cada base lleva su pr
 ok  	github.com/iYeremy/bd-multisede-microservicios/backend/internal/gateway	0.009s
 ok  	github.com/iYeremy/bd-multisede-microservicios/backend/internal/plataforma	0.006s
 ok  	github.com/iYeremy/bd-multisede-microservicios/backend/internal/servicios/identidad	0.060s
-ok  	github.com/iYeremy/bd-multisede-microservicios/backend/internal/servicios/ventas	0.006s
+ok  	github.com/iYeremy/bd-multisede-microservicios/backend/internal/servicios/ventas	0.002s
+
+  compras e inventarios no tienen pruebas unitarias: su logica se cubre con las 53 de punta a punta.
 
   gateway:     borra los X-Usuario-* falsos y nunca reenvia /interno
   plataforma:  ConRol, SedeDe, y que ningun servicio importe el codigo de otro
@@ -60,6 +61,31 @@ $ scripts/probar_backend.sh
   ok     cliente que no existe                                   400
   ok     producto repetido                                       400
   ok     gerencia no crea pedidos                                403
+== escrituras de ventas: pagos y estado
+  ok     pago con medio invalido                                 400
+  ok     registrar un pago                                       201
+  ok     los pagos y el saldo se ven                             200
+  ok     un pago no puede superar el saldo                       409
+  ok     estado que no existe                                    400
+  ok     confirmar el pedido                                     200
+  ok     no se puede volver a PENDIENTE                          409
+  ok     entregar el pedido                                      200
+  ok     un pedido entregado no se anula                         409
+== escrituras de compras: recepciones
+  ok     no se recibe mas de lo pendiente                        400
+  ok     producto que no esta en la orden                        400
+  ok     recepcion de 1 unidad                                   201
+  ok     la recepcion sumo 1 al inventario (232 -> 233)
+  ok     reintentar el ingreso es idempotente                    200
+  ok     y repetir el reintento tampoco suma                     200
+  ok     el reintento no duplico el stock (233)
+== escrituras de inventarios: transferencias
+  ok     inventario no despacha de otra sede                     403
+  ok     despachar la transferencia 21                           200
+  ok     no se despacha dos veces                                409
+  ok     recibir con producto ajeno                              400
+  ok     recibir la transferencia                                200
+  ok     no se recibe dos veces                                  409
 == reportes: consistencia eventual
   ok     refrescar ahora (admin)                                 200
   ok     el pedido nuevo ya esta en reportes                     200
@@ -68,7 +94,7 @@ $ scripts/probar_backend.sh
   ok     logout                                                  200
   ok     despues del logout ya no entra                          401
 
-resultado: 31 ok, 0 fallas
+resultado: 53 ok, 0 fallas
 
 
 3. que pasa si se cae catalogo (local, scripts/backend.sh detener catalogo)

@@ -261,7 +261,8 @@ tiene un `cron` (`/etc/cron.d/andina-apagado`) que hace `docker compose down` to
 00:00 de Bogotá. Lo que más importa apagar es el backend, no la VM: con el backend prendido, Neon
 no se duerme y gasta las horas gratis del mes.
 
-Contra la VM, las 31 pruebas pasan desde Bogotá en ~35 s (cada petición va Bogotá → Chile → Ohio).
+Contra la VM, la corrida documentada de la versión anterior (31 pruebas) pasó desde Bogotá en ~35 s
+(cada petición va Bogotá → Chile → Ohio). Las escrituras nuevas se probaron en local: 53 de 53.
 
 ### Velocidad y la ruta de red
 

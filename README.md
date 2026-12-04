@@ -36,7 +36,7 @@ Con Go 1.27 o superior, y las instancias ya cargadas:
 
 ```bash
 scripts/backend.sh iniciar        # compila y arranca el gateway y los 6 servicios
-scripts/probar_backend.sh         # 31 pruebas de punta a punta, todo por http://localhost:8080
+scripts/probar_backend.sh         # 53 pruebas de punta a punta, todo por http://localhost:8080
 scripts/backend.sh detener
 ```
 

@@ -21,7 +21,7 @@ navegador ─► gateway :8080 ─┬─► identidad   :8102 ─► instancia i
 scripts/instancias_locales.sh iniciar        # las 6 instancias de PostgreSQL
 scripts/correr.sh config/local.env           # crea las bases y carga los datos
 scripts/backend.sh iniciar                   # compila y arranca los 7 programas
-scripts/probar_backend.sh                    # 31 pruebas de punta a punta
+scripts/probar_backend.sh                    # 53 pruebas de punta a punta
 scripts/backend.sh detener catalogo          # apagar uno, para ver los fallos
 scripts/backend.sh detener                   # apagar todos
 ```
@@ -131,6 +131,9 @@ mostrar (`#/pedidos`, `#/reportes/vista_...`), y cada pantalla le pide sus datos
 
 - **No decide permisos.** Solo esconde del menú lo que tu rol no usa. Si entras a mano a
   `#/reportes` como vendedor, el servicio responde `403` y eso es lo que se ve.
+- **Escribe desde las pantallas:** crear pedidos, registrar pagos, cambiar el estado de un pedido,
+  registrar recepciones de compra, y despachar o recibir transferencias. Los botones solo se
+  muestran a los roles que pueden; la autorización real la hace cada servicio.
 - **Muestra lo que hay que explicar:** el fragmento de donde salen los datos (`ventas.ped_cali`),
   la sede y el rol arriba, los avisos cuando catálogo no responde, y de cuándo son los reportes.
 - **Servicios** (`#/estado`): un diagrama navegador → gateway → 6 servicios → 6 bases que se
