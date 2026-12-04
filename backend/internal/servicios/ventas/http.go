@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/iYeremy/bd-multisede-microservicios/backend/internal/plataforma"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,12 +20,18 @@ import (
 //	GET  /api/ventas/pedidos/{id}                 un pedido con sus productos
 //	POST /api/ventas/pedidos                      crear un pedido (VENDEDOR)
 //	     {"id_cliente": 5, "productos": [{"id_producto": 1, "cantidad": 3}]}
+//	GET  /api/ventas/pedidos/{id}/pagos           pagos y saldo del pedido
+//	POST /api/ventas/pedidos/{id}/estado          cambiar el estado del pedido
+//	POST /api/ventas/pagos                        registrar un pago
 func Rutas(mux *http.ServeMux, db *pgxpool.Pool, cfg plataforma.Config) {
 	h := &handlers{s: &Servicio{db: db}, cli: plataforma.NuevoClienteInterno(cfg.TokenInterno)}
 	leer := []string{plataforma.RolVendedor, plataforma.RolAdmin}
 	mux.HandleFunc("GET /api/ventas/pedidos", plataforma.ConRol(h.pedidos, leer...))
 	mux.HandleFunc("GET /api/ventas/pedidos/{id}", plataforma.ConRol(h.detalle, leer...))
 	mux.HandleFunc("POST /api/ventas/pedidos", plataforma.ConRol(h.crear, plataforma.RolVendedor))
+	mux.HandleFunc("GET /api/ventas/pedidos/{id}/pagos", plataforma.ConRol(h.pagos, leer...))
+	mux.HandleFunc("POST /api/ventas/pedidos/{id}/estado", plataforma.ConRol(h.cambiarEstado, leer...))
+	mux.HandleFunc("POST /api/ventas/pagos", plataforma.ConRol(h.crearPago, leer...))
 }
 
 type handlers struct {
@@ -118,6 +125,151 @@ func (h *handlers) detalle(w http.ResponseWriter, r *http.Request, u plataforma.
 	}
 	plataforma.ResponderJSON(w, http.StatusOK, map[string]any{
 		"fragmento": NombreFragmento(sede), "pedido": p, "lineas": lineas, "catalogo_disponible": errCat == nil,
+		"siguientes_estados": EstadosSiguientes(p.Estado),
+	})
+}
+
+// solicitudPago es lo que manda el navegador al registrar un pago.
+type solicitudPago struct {
+	IDPedido      int    `json:"id_pedido"`
+	ValorCentavos int64  `json:"valor_centavos"`
+	MedioPago     string `json:"medio_pago"`
+	Estado        string `json:"estado"` // por defecto CONFIRMADO
+	FechaPago     string `json:"fecha_pago"`
+}
+
+var mediosPago = map[string]bool{
+	"EFECTIVO": true, "TARJETA_DEBITO": true, "TARJETA_CREDITO": true, "TRANSFERENCIA": true,
+}
+
+func (h *handlers) crearPago(w http.ResponseWriter, r *http.Request, u plataforma.Usuario) {
+	var sp solicitudPago
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&sp); err != nil {
+		plataforma.ResponderError(w, http.StatusBadRequest, "json invalido")
+		return
+	}
+	if sp.IDPedido <= 0 || sp.ValorCentavos <= 0 {
+		plataforma.ResponderError(w, http.StatusBadRequest, "id_pedido y valor_centavos deben ser mayores que cero")
+		return
+	}
+	if !mediosPago[sp.MedioPago] {
+		plataforma.ResponderError(w, http.StatusBadRequest, "medio_pago invalido")
+		return
+	}
+	if sp.Estado == "" {
+		sp.Estado = "CONFIRMADO"
+	}
+	if sp.Estado != "CONFIRMADO" && sp.Estado != "PENDIENTE" {
+		plataforma.ResponderError(w, http.StatusBadRequest, "estado de pago invalido")
+		return
+	}
+	var fecha *time.Time
+	if sp.FechaPago != "" {
+		f, err := time.Parse("2006-01-02", sp.FechaPago)
+		if err != nil {
+			plataforma.ResponderError(w, http.StatusBadRequest, "fecha_pago invalida (usa AAAA-MM-DD)")
+			return
+		}
+		fecha = &f
+	}
+
+	sede, ok := plataforma.SedeDe(r, u)
+	if !ok {
+		plataforma.ResponderError(w, http.StatusBadRequest, "sede invalida")
+		return
+	}
+	pago, saldo, err := h.s.RegistrarPago(r.Context(), NuevoPago{
+		Sede: sede, Pedido: sp.IDPedido, ValorCentavos: sp.ValorCentavos,
+		MedioPago: sp.MedioPago, Estado: sp.Estado, Fecha: fecha,
+	})
+	switch {
+	case errors.Is(err, ErrNoExiste):
+		plataforma.ResponderError(w, http.StatusNotFound, "el pedido no existe en "+NombreFragmento(sede))
+		return
+	case errors.Is(err, ErrPedidoAnulado), errors.Is(err, ErrSaldoExcedido):
+		plataforma.ResponderError(w, http.StatusConflict, err.Error())
+		return
+	case errors.Is(err, ErrSedeInvalida):
+		plataforma.ResponderError(w, http.StatusBadRequest, "sede invalida")
+		return
+	case err != nil:
+		plataforma.ErrorDB(w, r, err)
+		return
+	}
+	h.cli.Auditar(r, u, "INSERT", "ventas.pagos")
+	plataforma.ResponderJSON(w, http.StatusCreated, map[string]any{
+		"fragmento": NombreFragmento(sede), "pago": pago, "saldo_centavos": saldo,
+	})
+}
+
+func (h *handlers) pagos(w http.ResponseWriter, r *http.Request, u plataforma.Usuario) {
+	sede, ok := plataforma.SedeDe(r, u)
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if !ok || err != nil {
+		plataforma.ResponderError(w, http.StatusBadRequest, "sede o id invalido")
+		return
+	}
+	pagos, saldo, err := h.s.PagosDe(r.Context(), sede, id)
+	switch {
+	case errors.Is(err, ErrNoExiste):
+		plataforma.ResponderError(w, http.StatusNotFound, "el pedido no existe en "+NombreFragmento(sede))
+		return
+	case errors.Is(err, ErrSedeInvalida):
+		plataforma.ResponderError(w, http.StatusBadRequest, "sede invalida")
+		return
+	case err != nil:
+		plataforma.ErrorDB(w, r, err)
+		return
+	}
+	h.cli.Auditar(r, u, "SELECT", "ventas.pagos")
+	plataforma.ResponderJSON(w, http.StatusOK, map[string]any{
+		"fragmento": NombreFragmento(sede), "filas": len(pagos), "pagos": pagos, "saldo_centavos": saldo,
+	})
+}
+
+type solicitudEstado struct {
+	Estado string `json:"estado"`
+}
+
+func (h *handlers) cambiarEstado(w http.ResponseWriter, r *http.Request, u plataforma.Usuario) {
+	var sp solicitudEstado
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&sp); err != nil {
+		plataforma.ResponderError(w, http.StatusBadRequest, "json invalido")
+		return
+	}
+	if sp.Estado == "" {
+		plataforma.ResponderError(w, http.StatusBadRequest, "falta el estado")
+		return
+	}
+	if !EstadoValido(sp.Estado) {
+		plataforma.ResponderError(w, http.StatusBadRequest, "estado invalido")
+		return
+	}
+	sede, ok := plataforma.SedeDe(r, u)
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if !ok || err != nil {
+		plataforma.ResponderError(w, http.StatusBadRequest, "sede o id invalido")
+		return
+	}
+	pedido, err := h.s.CambiarEstado(r.Context(), sede, id, sp.Estado)
+	switch {
+	case errors.Is(err, ErrNoExiste):
+		plataforma.ResponderError(w, http.StatusNotFound, "el pedido no existe en "+NombreFragmento(sede))
+		return
+	case errors.Is(err, ErrTransicion):
+		plataforma.ResponderError(w, http.StatusConflict, err.Error())
+		return
+	case errors.Is(err, ErrSedeInvalida):
+		plataforma.ResponderError(w, http.StatusBadRequest, "sede invalida")
+		return
+	case err != nil:
+		plataforma.ErrorDB(w, r, err)
+		return
+	}
+	h.cli.Auditar(r, u, "UPDATE", NombreFragmento(sede))
+	plataforma.ResponderJSON(w, http.StatusOK, map[string]any{
+		"fragmento": NombreFragmento(sede), "pedido": pedido,
+		"siguientes_estados": EstadosSiguientes(pedido.Estado),
 	})
 }
 
