@@ -7,7 +7,8 @@ servicios y un permiso que rechaza el servidor).
 ## 0. Antes de entrar (15 minutos antes)
 
 ```bash
-# 1. bases limpias y cargadas
+# 1. apagar el backend (si está prendido) y dejar las bases limpias
+scripts/backend.sh detener
 scripts/correr.sh config/local.env
 
 # 2. los 7 programas
@@ -135,8 +136,10 @@ Si una pregunta se alarga, ofrecer mostrar la evidencia en el repositorio:
 - **Se cayó un servicio:** abrir `#/estado`, mostrar el servicio en rojo y explicar qué sigue
   funcionando (la tabla `QUE_PASA` del front lo dice). Reiniciar con
   `scripts/backend.sh iniciar config/local.env`.
-- **Los datos ya no están limpios:** `scripts/correr.sh config/local.env` y
-  `scripts/backend.sh iniciar config/local.env`; en ~40 s vuelve el estado de la tabla de arriba.
+- **Los datos ya no están limpios:** `scripts/backend.sh detener`,
+  `scripts/correr.sh config/local.env` y `scripts/backend.sh iniciar config/local.env`; en menos de
+  un minuto vuelve el estado de la tabla de arriba. El `detener` es importante: si las bases se
+  recrean con los servicios prendidos, quedan con conexiones viejas.
 - **El navegador falla:** todo se puede mostrar con `curl` y las rutas del `backend/README.md`;
   los `id` de demo son 70, 60, 25 y 21.
 - **No hay internet:** no hace falta; el front y los servicios corren local. Las fuentes del front
