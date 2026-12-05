@@ -188,6 +188,16 @@ function cabecera(titulo, texto = "", acciones = "") {
     ${acciones ? `<div class="acciones">${acciones}</div>` : ""}</div>`;
 }
 
+// skeleton de carga: cuadros redondeados grises con shimmer. aparece
+// mientras la pagina trae sus datos y se reemplaza al terminar.
+function esqueleto() {
+  const tarjeta = `<div class="esq-tarjeta"><div class="esq esq-chip"></div><div class="esq esq-titulo-s"></div><div class="esq esq-linea"></div><div class="esq esq-linea esq-corta"></div></div>`;
+  return `<div class="esqueleto" aria-busy="true" aria-label="Cargando">
+    <div class="esq-cabecera"><div class="esq esq-titulo"></div><div class="esq esq-sub"></div></div>
+    <div class="esq-mosaico">${tarjeta.repeat(6)}</div>
+  </div>`;
+}
+
 // selector de sede: solo el administrador puede mirar otra sede (?sede=N).
 // para los demas la sede SIEMPRE sale de la sesion, en el servidor.
 function selectorSede(params) {
@@ -454,15 +464,15 @@ function paginaInicio() {
   const u = estado.usuario;
   const suf = SUFIJO_SEDE[u.id_sede];
   const tarjetas = [
-    { id: "pedidos", ruta: "#/pedidos", roles: [VEN, ADM], titulo: "Pedidos", texto: `Los pedidos de ${esc(nombreSede(u.id_sede))}, leídos solo de <code>ventas.ped_${suf}</code>.${puede(VEN) ? " Desde aquí se crean pedidos, se registran pagos y se cambia el estado." : ""}` },
-    { id: "inventario", ruta: "#/inventario", roles: [INV, ADM], titulo: "Inventario", texto: `Existencias de tu sede en <code>inventarios.inv_${suf}</code>, con alertas de stock mínimo.` },
+    { id: "pedidos", ruta: "#/pedidos", roles: [VEN, ADM], titulo: "Pedidos", texto: `Los pedidos de ${esc(nombreSede(u.id_sede))}.${puede(VEN) ? " Crea pedidos, registra pagos y cambia su estado." : ""}` },
+    { id: "inventario", ruta: "#/inventario", roles: [INV, ADM], titulo: "Inventario", texto: "Existencias de tu sede, con alertas cuando algo baja del mínimo." },
     { id: "transferencias", ruta: "#/transferencias", roles: [INV, ADM], titulo: "Transferencias", texto: "Traslados entre almacenes: despacha el origen y recibe el destino." },
     { id: "compras", ruta: "#/compras", roles: [COM, ADM], titulo: "Compras", texto: "Órdenes de compra: lo pedido, lo recibido y lo pendiente. Las recepciones suman al inventario." },
-    { id: "reportes", ruta: "#/reportes", roles: [GER, AUD, ADM, INV, COM], titulo: "Reportes", texto: "Vistas materializadas que juntan las 6 bases. Se refrescan cada pocos minutos." },
+    { id: "reportes", ruta: "#/reportes", roles: [GER, AUD, ADM, INV, COM], titulo: "Reportes", texto: "Reportes consolidados de las cuatro sedes. Se actualizan solos." },
     { id: "catalogo", ruta: "#/catalogo", roles: [ADM, GER, INV, COM, VEN], titulo: "Catálogo", texto: "Los 80 productos, con su categoría y precio de lista." },
     { id: "clientes", ruta: "#/clientes", roles: [ADM, VEN], titulo: "Clientes", texto: "Personas y empresas que compran en las sedes." },
     { id: "auditoria", ruta: "#/auditoria", roles: [AUD, ADM], titulo: "Auditoría", texto: "Quién entró, qué consultó y cuándo." },
-    { id: "servicios", ruta: "#/estado", titulo: "Servicios", texto: "Los 6 microservicios en vivo: qué responde y cuánto tarda." },
+    { id: "servicios", ruta: "#/estado", titulo: "Servicios", texto: "El estado de la plataforma en vivo." },
   ].filter((t) => !t.roles || t.roles.includes(u.rol));
 
   const fragmentos = [VEN, INV, ADM].includes(u.rol)
@@ -498,7 +508,7 @@ async function paginaPedidos(_, params) {
   const sede = params.get("sede") ? `?sede=${encodeURIComponent(params.get("sede"))}` : "";
   return {
     html: cabecera("Pedidos",
-      `Los últimos 100 pedidos de ${esc(nombreSede(d.sede))}, leídos solo del fragmento <code>${esc(d.fragmento)}</code>.`,
+      `Los últimos 100 pedidos de ${esc(nombreSede(d.sede))}.`,
       selectorSede(params) + filtro + nuevo) +
       aviso(d) +
       tabla(d.pedidos, [
@@ -556,7 +566,7 @@ async function paginaPedido([, id], params) {
     </div>`;
 
   return {
-    html: cabecera(`Pedido ${p.id_pedido}`, `De <code>${esc(d.fragmento)}</code>, con su detalle de <code>${esc(d.fragmento.replace("ped_", "det_ped_"))}</code>.`,
+    html: cabecera(`Pedido ${p.id_pedido}`, `Detalle del pedido, sus líneas y sus pagos.`,
       `<a class="boton fantasma" href="#/pedidos${params.get("sede") ? "?sede=" + encodeURIComponent(params.get("sede")) : ""}">Volver</a>`) +
       aviso(d) +
       `<div class="dos-columnas">
@@ -602,7 +612,7 @@ async function paginaPedido([, id], params) {
           boton.disabled = true;
           try {
             await api(conSede(`/api/ventas/pedidos/${p.id_pedido}/estado`, params), { metodo: "POST", cuerpo: { estado: nuevo } });
-            avisarYRecargar("ok", `Pedido ${nuevo.toLowerCase()}`, "El cambio quedó guardado en el fragmento de ventas.");
+            avisarYRecargar("ok", `Pedido ${nuevo.toLowerCase()}`, "El cambio quedó guardado.");
           } catch (e) {
             msg.innerHTML = mensajeError(e);
             boton.disabled = false;
@@ -654,8 +664,7 @@ async function paginaNuevoPedido() {
 
   return {
     html: cabecera("Nuevo pedido",
-      `Se guarda en <code>ventas.ped_${SUFIJO_SEDE[u.id_sede]}</code> (${esc(nombreSede(u.id_sede))}). Ventas le pregunta a catálogo
-       si el cliente y los productos existen y cuál es el precio de hoy: el precio nunca sale de esta página.`,
+      `El pedido queda registrado en ${esc(nombreSede(u.id_sede))}. El cliente y los productos salen del catálogo y los precios los calcula el servidor.`,
       `<a class="boton fantasma" href="#/pedidos">Volver</a>`) +
       `<div id="resultado"></div>
       <div class="dos-columnas">
@@ -705,9 +714,9 @@ async function paginaNuevoPedido() {
         boton.disabled = true;
         try {
           const r = await api("/api/ventas/pedidos", { metodo: "POST", cuerpo });
-          res.innerHTML = `<div class="mensaje ok"><strong>Pedido ${esc(r.pedido.id_pedido)} creado en ${esc(r.fragmento)}</strong>
-            <span class="tenue">Total ${dinero(r.pedido.total_centavos)}. En los reportes aparece en el siguiente refresco
-            (consistencia eventual).</span> <a class="flecha" href="#/pedidos/${esc(r.pedido.id_pedido)}">Ver el pedido</a></div>`;
+          res.innerHTML = `<div class="mensaje ok"><strong>Pedido ${esc(r.pedido.id_pedido)} creado</strong>
+            <span class="tenue">Total ${dinero(r.pedido.total_centavos)}. En los reportes aparece en la próxima actualización.</span>
+            <a class="flecha" href="#/pedidos/${esc(r.pedido.id_pedido)}">Ver el pedido</a></div>`;
           lineas.innerHTML = "";
           agregarLinea();
           recalcular();
@@ -733,7 +742,7 @@ async function paginaInventario(_, params) {
   const unidades = items.reduce((s, i) => s + i.existencia_actual, 0);
   return {
     html: cabecera("Inventario",
-      `Existencias de ${esc(nombreSede(d.sede))}, leídas solo del fragmento <code>${esc(d.fragmento)}</code>.`,
+      `Existencias actuales de ${esc(nombreSede(d.sede))}.`,
       selectorSede(params) +
       `<label class="check"><input type="checkbox" id="bajos" ${bajos ? "checked" : ""}> Solo bajo el mínimo</label>
        <input id="buscar" type="search" placeholder="Buscar producto" aria-label="Buscar producto">`) +
@@ -812,8 +821,7 @@ async function paginaTransferencia([, id]) {
 
   const accionDespacho = puedeDespachar ? `
     <div class="tarjeta"><span class="etiqueta">Despacho</span>
-      <p class="pie-tabla">Descontar del almacén de origen y dejar la transferencia en tránsito. Todo pasa en una transacción:
-        si un producto no alcanza, no se descuenta ninguno.</p>
+      <p class="pie-tabla">Se descuenta del almacén de origen y la transferencia queda en tránsito. Si un producto no alcanza, no se mueve ninguno.</p>
       <div id="msg-despachar"></div>
       <button class="boton principal" id="despachar" type="button">Despachar transferencia</button>
     </div>` : "";
@@ -838,7 +846,7 @@ async function paginaTransferencia([, id]) {
             <dt>Despachada</dt><dd>${fecha(t.fecha_despacho)}</dd>
             <dt>Recibida</dt><dd>${fecha(t.fecha_recepcion)}</dd>
           </dl>
-          <p class="pie-tabla">Solo la sede del almacén puede mover esta transferencia. Si no es la tuya, el servidor responde 403.</p>
+          <p class="pie-tabla">Solo la sede del almacén puede mover esta transferencia.</p>
         </div>
       </div>
       <br>
@@ -921,8 +929,7 @@ async function paginaOrden([, id]) {
   const formRecepcion = puedeRecibir ? `
     <form id="form-recepcion" class="tarjeta">
       <span class="etiqueta">Registrar recepción</span>
-      <p class="pie-tabla">Solo se puede recibir lo que falta. Al guardar, compras le pide a inventarios que sume
-        la mercancía con una referencia idempotente: reintentar no duplica el stock.</p>
+      <p class="pie-tabla">Solo se puede recibir lo que falta. Al guardar, la mercancía se suma al inventario.</p>
       <div class="campo"><label for="fecha-recepcion">Fecha de recepción</label>
         <input id="fecha-recepcion" type="date" value="${hoyLocal()}"></div>
       <div class="lista-lineas">${pendientes.map((l) => `
@@ -1025,8 +1032,7 @@ async function paginaReportes([, vista], params) {
   const refrescar = puede(ADM) ? `<button class="boton secundario" id="refrescar">Refrescar ahora</button>` : "";
 
   return {
-    html: cabecera("Reportes", `Vistas materializadas en la base de reportes: traen los datos de las otras 5 bases con
-        <code>dblink</code> y se refrescan cada pocos minutos.`) +
+    html: cabecera("Reportes", `Reportes consolidados de las cuatro sedes. Se actualizan solos cada pocos minutos.`) +
       `<div id="msg-refresco"></div>
       <div class="reportes">
         <div class="tarjeta vistas">${menu}</div>
@@ -1035,7 +1041,7 @@ async function paginaReportes([, vista], params) {
             <div class="acciones">${filtro}${refrescar}</div></div>
           ${tabla(d.datos, columnasAuto(d.datos), { vacio: "Esta vista no tiene filas." })}
           <div class="pie-tabla"><span>${numero(d.filas)} filas${d.sede ? ` · ${esc(nombreSede(d.sede))}` : ""}</span>
-            <span>Datos al ${d.datos_al ? fecha(d.datos_al) : "—"} · pueden ir unos minutos atrás (consistencia eventual)</span></div>
+            <span>Datos al ${d.datos_al ? fecha(d.datos_al) : "—"} · pueden ir unos minutos atrás</span></div>
         </div>
       </div>`,
     alMontar() {
@@ -1066,7 +1072,7 @@ async function paginaCatalogo() {
   const productos = await api("/api/catalogo/productos");
   const categorias = [...new Set(productos.map((p) => p.categoria))].sort();
   return {
-    html: cabecera("Catálogo", "Datos maestros del servicio de catálogo: productos, categorías y precio de lista.",
+    html: cabecera("Catálogo", "Los productos que se venden, con su categoría y precio de lista.",
       `<select id="categoria" aria-label="Categoría"><option value="">Todas las categorías</option>${categorias.map((c) => `<option>${esc(c)}</option>`).join("")}</select>
        <input id="buscar" type="search" placeholder="Buscar por nombre o SKU" aria-label="Buscar">`) +
       `<div id="tabla-cat"></div>`,
@@ -1096,7 +1102,7 @@ async function paginaCatalogo() {
 async function paginaClientes() {
   const clientes = await api("/api/catalogo/clientes");
   return {
-    html: cabecera("Clientes", "Personas y empresas registradas en catálogo.",
+    html: cabecera("Clientes", "Personas y empresas que compran en las sedes.",
       `<input id="buscar" type="search" placeholder="Buscar por nombre o documento" aria-label="Buscar">`) +
       `<div id="tabla-cli"></div>`,
     alMontar() {
@@ -1122,7 +1128,7 @@ async function paginaClientes() {
 async function paginaAuditoria() {
   const accesos = await api("/api/identidad/auditoria?limite=200");
   return {
-    html: cabecera("Auditoría", "Los últimos 200 accesos. Cada servicio le avisa a identidad cuando alguien consulta o crea algo.") +
+    html: cabecera("Auditoría", "Los últimos 200 accesos: quién entró, qué consultó y cuándo.") +
       tabla(accesos, [
         { clave: "fecha_hora", titulo: "Cuándo", tipo: "fecha" },
         { clave: "nombre_usuario", titulo: "Usuario" },
@@ -1630,10 +1636,15 @@ function paginaEstado() {
     `<div class="tarjeta"><h3>${icono(nombre)}Si se cae ${esc(nombre)}</h3><p>${esc(texto)}</p></div>`).join("");
   return {
     html: cabecera("Servicios",
-      `El gateway le pregunta a los 6 servicios a la vez (<code>GET /salud</code>), y cada uno le hace un ping
-       a su propia base. Se actualiza cada 3 segundos: apaga uno y mira qué pasa.`) +
+      `El estado de la plataforma en vivo. Se actualiza cada 3 segundos: si algo falla, aquí lo verás primero.`) +
       `<div class="estado-resumen" id="resumen-salud"></div>
-      <section class="diagrama" id="diagrama"><p class="cargando">Preguntando</p></section>
+      <section class="diagrama" id="diagrama">
+        <div class="esqueleto" aria-busy="true" aria-label="Preguntando a los servicios">
+          <div class="esq-mosaico">
+            ${`<div class="esq-tarjeta"><div class="esq esq-chip"></div><div class="esq esq-titulo-s"></div><div class="esq esq-linea esq-corta"></div></div>`.repeat(6)}
+          </div>
+        </div>
+      </section>
       <div class="leyenda">
         <span><span class="punto ok"></span>ok</span>
         <span><span class="punto mal"></span>sin base de datos: el servicio corre pero no llega a su base</span>
@@ -1736,7 +1747,7 @@ async function navegar() {
   }
   actualizarBotoncapa(camino);
   actualizarBotonFlujo(camino);
-  app.innerHTML = `<main class="contenedor"><p class="cargando">Cargando</p></main>`;
+  app.innerHTML = `<main class="contenedor">${esqueleto()}</main>`;
   let pagina;
   try {
     pagina = await encontrada.pagina(partes, params);

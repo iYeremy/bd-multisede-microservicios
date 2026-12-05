@@ -821,3 +821,84 @@ main { animation: entrada-pagina 0.45s var(--curva) both; }
 @media (prefers-reduced-motion: reduce) {
   .flujo-panel { transition: none; }
 }
+
+/* =================================================================
+   skeletons de carga: cuadros redondeados grises con shimmer
+   ================================================================= */
+
+.esqueleto { display: flex; flex-direction: column; gap: 24px; padding: 8px 0; }
+.esq-cabecera { display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; border-bottom: 1px solid var(--borde); }
+.esq-mosaico { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.esq-tarjeta {
+  display: flex; flex-direction: column; gap: 10px;
+  min-height: 168px;
+  padding: 16px; background: var(--carbon); border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+.esq {
+  position: relative; overflow: hidden;
+  background: #1a1a1a; border-radius: 6px;
+}
+.esq::after {
+  content: ""; position: absolute; inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg,
+    transparent, rgba(255, 255, 255, 0.06) 50%, transparent);
+  animation: esq-shimmer 1.5s var(--curva) infinite;
+}
+.esq-titulo    { height: 32px; width: 42%; border-radius: 8px; }
+.esq-sub       { height: 14px; width: 60%; }
+.esq-titulo-s  { height: 18px; width: 70%; }
+.esq-linea     { height: 11px; width: 92%; }
+.esq-corta     { width: 60%; }
+.esq-chip      { height: 20px; width: 20px; border-radius: 9999px; background: #1f1f1f; }
+
+@keyframes esq-shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .esq::after { animation: none; opacity: 0.4; }
+}
+
+/* =================================================================
+   animaciones de entrada: cada bloque entra como diapositiva,
+   escalonado, para dar un "powerpoint" sutil al cambiar de página
+   ================================================================= */
+
+@keyframes entrada-bloque {
+  from { opacity: 0; transform: translateY(16px); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+
+main.contenedor { animation: none; }
+main.contenedor > * {
+  animation: entrada-bloque 0.7s var(--curva) both;
+}
+main.contenedor > *:nth-child(1) { animation-delay:   0ms; }
+main.contenedor > *:nth-child(2) { animation-delay:  90ms; }
+main.contenedor > *:nth-child(3) { animation-delay: 170ms; }
+main.contenedor > *:nth-child(4) { animation-delay: 240ms; }
+main.contenedor > *:nth-child(5) { animation-delay: 300ms; }
+main.contenedor > *:nth-child(n+6) { animation-delay: 360ms; }
+
+/* las tarjetas del mosaico entran una tras otra */
+.mosaico .tarjeta { animation: entrada-bloque 0.65s var(--curva) both; }
+.mosaico .tarjeta:nth-child(1) { animation-delay: 220ms; }
+.mosaico .tarjeta:nth-child(2) { animation-delay: 280ms; }
+.mosaico .tarjeta:nth-child(3) { animation-delay: 340ms; }
+.mosaico .tarjeta:nth-child(4) { animation-delay: 400ms; }
+.mosaico .tarjeta:nth-child(5) { animation-delay: 460ms; }
+.mosaico .tarjeta:nth-child(6) { animation-delay: 520ms; }
+.mosaico .tarjeta:nth-child(7) { animation-delay: 580ms; }
+.mosaico .tarjeta:nth-child(8) { animation-delay: 640ms; }
+.mosaico .tarjeta:nth-child(n+9) { animation-delay: 700ms; }
+
+/* titulo de la bienvenida: entrada con un toque más dramatico */
+.bienvenida h1 { animation: entrada-bloque 0.9s 0.15s var(--curva) both; }
+.bienvenida p  { animation: entrada-bloque 0.9s 0.28s var(--curva) both; }
+.bienvenida .etiqueta { animation: entrada-bloque 0.9s 0.05s var(--curva) both; }
+.bienvenida .chips { animation: entrada-bloque 0.9s 0.42s var(--curva) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  main.contenedor > *,
+  .mosaico .tarjeta,
+  .bienvenida h1, .bienvenida p, .bienvenida .etiqueta, .bienvenida .chips { animation: none; }
+}
