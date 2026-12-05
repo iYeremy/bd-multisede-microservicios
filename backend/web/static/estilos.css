@@ -515,3 +515,161 @@ a.tarjeta { color: inherit; text-decoration: none; }
 a.tarjeta:hover { text-decoration: none; }
 .naranja { color: var(--naranja); font-size: 15px; }
 .rama .nodo .fila .derecha { margin-left: auto; }
+
+/* =================================================================
+   mejoras de presentación: monopo saigon motion + capa de datos
+   ================================================================= */
+
+:root { --curva: cubic-bezier(0.19, 1, 0.22, 1); }
+
+/* entrada de página */
+@keyframes entrada-pagina { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+main { animation: entrada-pagina 0.45s var(--curva) both; }
+
+/* tarjetas: hover más lento */
+.tarjeta.brilla { transition: border-color 0.55s var(--curva), transform 0.55s var(--curva), background 0.55s var(--curva); }
+.tarjeta.brilla::before { transition: opacity 0.55s var(--curva); }
+.tarjeta.brilla:hover { transform: translateY(-3px); }
+
+/* login: fondo iridiscente */
+.fondo-login {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 55% 65% at 78% 50%,
+      rgba(160, 224, 171, 0.20), rgba(255, 172, 46, 0.14) 30%,
+      rgba(165, 45, 37, 0.16) 55%, transparent 80%);
+  animation: deriva-login 18s var(--curva) infinite alternate;
+}
+@keyframes deriva-login {
+  from { transform: scale(1) translate(0, 0); filter: hue-rotate(0deg); }
+  to   { transform: scale(1.06) translate(-2%, 2%); filter: hue-rotate(20deg); }
+}
+
+/* animaciones de entrada del login */
+@keyframes login-entrada { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.login-animar-0 { animation: login-entrada 1.0s 0.0s var(--curva) both; }
+.login-animar-1 { animation: login-entrada 0.9s 0.1s var(--curva) both; }
+.login-animar-2 { animation: login-entrada 1.0s 0.18s var(--curva) both; }
+.login-animar-3 { animation: login-entrada 0.9s 0.28s var(--curva) both; }
+.login-animar-4 { animation: login-entrada 0.9s 0.36s var(--curva) both; }
+
+/* botón flotante "capa de datos" */
+.boton-capa {
+  position: fixed; bottom: 24px; right: 24px; z-index: 100;
+  background: rgba(18, 18, 18, 0.90);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--borde-fuerte); border-radius: 9999px;
+  color: var(--niebla); font: inherit; font-size: 13px; font-weight: 500;
+  padding: 10px 22px 10px 16px; cursor: pointer;
+  display: flex; align-items: center; gap: 10px;
+  transition: color 0.5s var(--curva), border-color 0.5s var(--curva), transform 0.5s var(--curva), box-shadow 0.5s var(--curva);
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.5);
+  user-select: none;
+}
+.boton-capa:hover { color: var(--blanco); border-color: var(--ceniza); transform: translateY(-2px); box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6); }
+.boton-capa.activo { color: var(--blanco); border-color: var(--ceniza); }
+.capa-dot { width: 7px; height: 7px; border-radius: 9999px; flex-shrink: 0; transition: background 0.4s, box-shadow 0.4s; }
+.capa-dot.ok    { background: var(--ok);  box-shadow: 0 0 7px rgba(74, 222, 128, 0.7); }
+.capa-dot.mal   { background: var(--mal); box-shadow: 0 0 7px rgba(248, 113, 113, 0.7); }
+.capa-dot.neutro{ background: var(--ceniza); box-shadow: none; }
+
+/* overlay oscuro */
+.capa-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.5s var(--curva);
+}
+.capa-overlay.visible { opacity: 1; pointer-events: all; }
+
+/* panel lateral */
+.capa-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 201;
+  width: min(380px, 94vw);
+  background: #0b0b0b; border-left: 1px solid var(--borde);
+  transform: translateX(100%);
+  transition: transform 0.85s var(--curva);
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 18px;
+  padding: 24px 20px 40px;
+}
+.capa-panel.visible { transform: translateX(0); }
+
+.capa-titulo-barra {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 14px; border-bottom: 1px solid var(--borde); flex-shrink: 0;
+}
+.capa-titulo-barra .capa-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 1.2px;
+  text-transform: uppercase; color: var(--ceniza);
+}
+.capa-cerrar {
+  background: none; border: 1px solid var(--borde); border-radius: 9999px;
+  color: var(--ceniza); font: inherit; font-size: 12px;
+  padding: 5px 14px; cursor: pointer;
+  transition: color 0.4s var(--curva), border-color 0.4s var(--curva);
+}
+.capa-cerrar:hover { color: var(--blanco); border-color: var(--ceniza); }
+
+.capa-seccion-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.8px;
+  text-transform: uppercase; color: var(--ceniza); margin-bottom: -8px;
+}
+
+.capa-flujo { border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; }
+.capa-nodo {
+  padding: 11px 14px; display: flex; align-items: center; gap: 10px;
+  background: var(--carbon); border-bottom: 1px solid var(--borde); font-size: 13px;
+}
+.capa-nodo:last-child { border-bottom: 0; }
+.capa-nodo .capa-nom { font-weight: 600; flex: 1; line-height: 1.2; }
+.capa-nodo .capa-det { color: var(--ceniza); font-size: 11px; font-family: ui-monospace, Menlo, Consolas, monospace; margin-top: 1px; }
+.capa-nodo .icono { margin: 0; flex-shrink: 0; }
+
+.capa-conector {
+  width: 1px; height: 18px; margin-left: 21px;
+  background: var(--borde-fuerte); position: relative; overflow: hidden;
+}
+.capa-conector::after {
+  content: ""; position: absolute; left: -1px; width: 3px; height: 8px; border-radius: 2px;
+  background: linear-gradient(transparent, rgba(250, 250, 250, 0.5), transparent);
+  animation: pulso 1.8s linear infinite;
+}
+
+.capa-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.capa-nota {
+  font-size: 13px; color: var(--niebla); line-height: 1.55;
+  border-left: 2px solid var(--borde-fuerte); padding-left: 12px; margin: 0;
+}
+
+/* diagrama: barras animadas */
+.barra-ms span { width: 0; transition: width 0.9s var(--curva); }
+
+/* diagrama: gateway más prominente */
+.nodo.gateway {
+  border-color: var(--borde-fuerte); background: #0f0f0f;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 0 60px rgba(46, 115, 252, 0.22);
+}
+
+/* diagrama: separador de capas */
+.diagrama-sep {
+  display: flex; align-items: center; gap: 12px; margin: 6px 0 2px;
+  color: var(--ceniza); font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.diagrama-sep .espectro { flex: 1; }
+
+/* diagrama: entrada escalonada de ramas */
+@keyframes entrada-rama { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.ramas .rama { animation: entrada-rama 0.6s var(--curva) both; }
+.ramas .rama:nth-child(1) { animation-delay:   0ms; }
+.ramas .rama:nth-child(2) { animation-delay:  60ms; }
+.ramas .rama:nth-child(3) { animation-delay: 120ms; }
+.ramas .rama:nth-child(4) { animation-delay: 180ms; }
+.ramas .rama:nth-child(5) { animation-delay: 240ms; }
+.ramas .rama:nth-child(6) { animation-delay: 300ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  main, .fondo-login, .ramas .rama, .login-animar-0, .login-animar-1,
+  .login-animar-2, .login-animar-3, .login-animar-4 { animation: none; }
+  .barra-ms span { transition: none; }
+}

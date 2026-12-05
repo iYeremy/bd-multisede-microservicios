@@ -360,6 +360,7 @@ async function revisarSalud() {
     estado.salud = undefined;
   }
   pintarAnuncio();
+  actualizarBotoncapa(leerHash().camino);
   return estado.salud;
 }
 
@@ -374,12 +375,12 @@ function paginaLogin() {
     marco: false,
     html: `<section class="login">
       <div>
-        <span class="chip brillo">6 microservicios · 4 sedes · 1 gateway</span>
-        <h1 class="display margen-titulo">Comercializadora Andina</h1>
-        <p class="bajada">Inventarios, pedidos, compras y reportes de las cuatro sedes. Cada sede ve
+        <span class="chip brillo login-animar-1">6 microservicios · 4 sedes · 1 gateway</span>
+        <h1 class="display margen-titulo login-animar-2">Comercializadora Andina</h1>
+        <p class="bajada login-animar-3">Inventarios, pedidos, compras y reportes de las cuatro sedes. Cada sede ve
           lo suyo; la gerencia ve todo junto.</p>
         <div id="login-mensaje"></div>
-        <form id="form-login" class="tarjeta" autocomplete="on">
+        <form id="form-login" class="tarjeta login-animar-4" autocomplete="on">
           <div class="campo"><label for="usuario">Usuario</label>
             <input id="usuario" name="usuario" autocomplete="username" required autofocus></div>
           <div class="campo"><label for="password">Contraseña</label>
@@ -389,7 +390,7 @@ function paginaLogin() {
         <div class="demo"><span class="etiqueta">Usuarios de prueba (clave: usuario + 2026)</span>
           <div class="demo-usuarios">${demo}</div></div>
       </div>
-      <div class="poligonos">${poligonos()}</div>
+      <div class="poligonos login-animar-0">${poligonos()}</div>
     </section>`,
     alMontar() {
       document.querySelectorAll("[data-usuario]").forEach((b) => b.onclick = () => {
@@ -1116,6 +1117,140 @@ const QUE_PASA = {
 };
 const PUERTO = { catalogo: 8101, identidad: 8102, compras: 8103, inventarios: 8104, ventas: 8105, reportes: 8106 };
 
+// ------------------------------------------------------------------
+// capa de datos: información visual del servicio y base por página
+// ------------------------------------------------------------------
+
+const CAPAS_INFO = {
+  "inicio":        { servicio: null,          hechos_code: [],                                           hechos: ["6 servicios", "6 bases", "4 sedes", "1 gateway"],            nota: "Ningún servicio comparte base ni esquema." },
+  "pedidos":       { servicio: "ventas",      hechos_code: ["ped_<sede>", "det_ped_<sede>", "CHECK id_sede"], hechos: ["particionado por sede", "precio lo fija catálogo"],    nota: "El pedido se guarda en el fragmento de tu sede." },
+  "inventario":    { servicio: "inventarios", hechos_code: ["inv_<sede>"],                               hechos: ["stock mínimo por producto", "1 fila por producto·sede"],       nota: "Solo lees el fragmento de tu sede." },
+  "transferencias":{ servicio: "inventarios", hechos_code: ["tra_cabecera", "tra_lineas"],               hechos: ["despacha origen · recibe destino", "transacción atómica"],    nota: "Si un producto no alcanza, no se mueve ninguno." },
+  "compras":       { servicio: "compras",     hechos_code: ["ord_compra", "rec_lineas"],                 hechos: ["idempotente por referencia", "avisa a inventarios"],           nota: "Reintentar no duplica el stock." },
+  "reportes":      { servicio: "reportes",    hechos_code: ["dblink", "MATERIALIZED VIEW"],              hechos: ["5 bases como fuente", "consistencia eventual"],               nota: "Los datos pueden ir unos minutos atrás." },
+  "catalogo":      { servicio: "catalogo",    hechos_code: ["productos", "clientes", "sedes"],           hechos: ["datos maestros", "compartido por todos"],                     nota: "Todos los servicios consultan catálogo." },
+  "clientes":      { servicio: "catalogo",    hechos_code: ["clientes"],                                 hechos: ["tipo doc · NIT · CC"],                                        nota: "Los clientes viven en catálogo, no en ventas." },
+  "auditoria":     { servicio: "identidad",   hechos_code: ["accesos_audit"],                            hechos: ["cada servicio avisa", "bcrypt · cookie HttpOnly"],             nota: "Los permisos los decide el servidor." },
+  "estado":        { servicio: null,          hechos_code: ["GET /salud"],                               hechos: ["cada 3 segundos", "gateway → 6 pings"],                       nota: "Apaga uno y mira qué cambia en el diagrama." },
+};
+
+function generarContenidoCapa(camino) {
+  const seg = camino.replace("#/", "").split("/")[0];
+  const info = CAPAS_INFO[seg] || null;
+  const u = estado.usuario;
+  const suf = u ? SUFIJO_SEDE[u.id_sede] : "sede";
+  const servs = estado.salud?.servicios || [];
+  const repl = (s) => esc(s.replace("<sede>", suf));
+
+  const flujoSistema = `
+    <div class="capa-flujo">
+      <div class="capa-nodo">${icono("navegador")}<div><div class="capa-nom">Navegador</div><div class="capa-det">SPA · hash routing</div></div></div>
+      <div class="capa-conector"></div>
+      <div class="capa-nodo">${icono("gateway")}<div><div class="capa-nom">Gateway</div><div class="capa-det">:8080 · valida cookie HttpOnly</div></div></div>
+      <div class="capa-conector"></div>
+      <div class="capa-nodo">${icono("servicios")}<div><div class="capa-nom">6 microservicios</div><div class="capa-det">:8101 – :8106</div></div></div>
+      <div class="capa-conector"></div>
+      <div class="capa-nodo">${icono("base")}<div><div class="capa-nom">6 bases PostgreSQL</div><div class="capa-det">una por servicio · sin ORM</div></div></div>
+    </div>`;
+
+  let flujo = flujoSistema;
+  if (info?.servicio) {
+    const sv = servs.find((s) => s.servicio === info.servicio);
+    const ok = sv?.estado === "ok";
+    const ms = sv?.ms;
+    flujo = `
+      <div class="capa-flujo">
+        <div class="capa-nodo">
+          ${icono(info.servicio)}
+          <div style="flex:1"><div class="capa-nom">${info.servicio}</div><div class="capa-det">:${PUERTO[info.servicio] || ""}</div></div>
+          <span class="punto ${ok ? "ok" : "mal"}" title="${sv?.estado || "sin respuesta"}"></span>
+          ${ok && ms ? `<span style="font-size:11px;color:var(--ceniza);margin-left:6px">${ms} ms</span>` : ""}
+        </div>
+        <div class="capa-conector"></div>
+        <div class="capa-nodo">
+          ${icono("base")}
+          <div><div class="capa-nom">andina_${info.servicio}</div><div class="capa-det">PostgreSQL 17</div></div>
+        </div>
+      </div>`;
+  }
+
+  const hechosHtml = [
+    ...(info?.hechos_code || []).map((h) => `<span class="chip brillo"><code>${repl(h)}</code></span>`),
+    ...(info?.hechos || []).map((h) => `<span class="chip">${esc(h)}</span>`),
+  ].join("");
+
+  const paginaLabel = seg ? seg.charAt(0).toUpperCase() + seg.slice(1) : "Sistema";
+
+  return `
+    <div class="capa-titulo-barra">
+      <span class="capa-label">Capa de datos</span>
+      <button class="capa-cerrar" id="cerrar-capa-btn">× cerrar</button>
+    </div>
+    <div style="font-size:13px;color:var(--niebla)">${paginaLabel}</div>
+    <div class="capa-seccion-label">Flujo</div>
+    ${flujo}
+    ${hechosHtml ? `<div class="capa-seccion-label">Detalles</div><div class="capa-chips">${hechosHtml}</div>` : ""}
+    ${info?.nota ? `<p class="capa-nota">${esc(info.nota)}</p>` : ""}`;
+}
+
+function abrirCapa() {
+  const panel = document.getElementById("capa-panel");
+  const overlay = document.getElementById("capa-overlay");
+  if (!panel) return;
+  panel.innerHTML = generarContenidoCapa(leerHash().camino);
+  panel.classList.add("visible");
+  overlay.classList.add("visible");
+  document.getElementById("boton-capa")?.classList.add("activo");
+  document.getElementById("cerrar-capa-btn")?.addEventListener("click", cerrarCapa);
+}
+
+function cerrarCapa() {
+  document.getElementById("capa-panel")?.classList.remove("visible");
+  document.getElementById("capa-overlay")?.classList.remove("visible");
+  document.getElementById("boton-capa")?.classList.remove("activo");
+}
+
+function actualizarBotoncapa(camino) {
+  const boton = document.getElementById("boton-capa");
+  if (!boton) return;
+  const esPub = camino === "#/login";
+  boton.style.display = esPub ? "none" : "";
+  if (esPub) cerrarCapa();
+  if (document.getElementById("capa-panel")?.classList.contains("visible")) {
+    document.getElementById("capa-panel").innerHTML = generarContenidoCapa(camino);
+    document.getElementById("cerrar-capa-btn")?.addEventListener("click", cerrarCapa);
+  }
+  const seg = camino.replace("#/", "").split("/")[0];
+  const info = CAPAS_INFO[seg];
+  const dot = boton.querySelector(".capa-dot");
+  if (dot) {
+    if (!info?.servicio) { dot.className = "capa-dot neutro"; }
+    else {
+      const sv = estado.salud?.servicios?.find((s) => s.servicio === info.servicio);
+      dot.className = `capa-dot ${sv?.estado === "ok" ? "ok" : "mal"}`;
+    }
+  }
+}
+
+function iniciarCapa() {
+  if (document.getElementById("boton-capa")) return;
+  const boton = document.createElement("button");
+  boton.id = "boton-capa"; boton.className = "boton-capa";
+  boton.innerHTML = `<span class="capa-dot neutro"></span>Capa de datos`;
+  boton.style.display = "none";
+  const overlay = document.createElement("div");
+  overlay.id = "capa-overlay"; overlay.className = "capa-overlay";
+  const panel = document.createElement("div");
+  panel.id = "capa-panel"; panel.className = "capa-panel";
+  document.body.appendChild(boton);
+  document.body.appendChild(overlay);
+  document.body.appendChild(panel);
+  boton.addEventListener("click", () => {
+    if (panel.classList.contains("visible")) cerrarCapa(); else abrirCapa();
+  });
+  overlay.addEventListener("click", cerrarCapa);
+}
+
 // cuanto tardo /salud desde el navegador (navegador -> gateway -> 6 servicios)
 let msGateway = null;
 
@@ -1127,11 +1262,11 @@ function pintarServicios() {
   const servicios = s ? s.servicios : Object.keys(PUERTO).map((x) => ({ servicio: x, estado: "sin respuesta", ms: 0 }));
   const bien = servicios.filter((x) => x.estado === "ok").length;
 
-  const rama = (x) => {
+  const rama = (x, i) => {
     const ok = x.estado === "ok";
     const sinBase = x.estado === "sin base de datos";
     const caido = !ok && !sinBase;
-    return `<div class="rama">
+    return `<div class="rama" style="animation-delay:${i * 60}ms">
       <div class="cable ${gatewayOk ? (caido ? "mal" : "ok") : "mal"}"></div>
       <div class="nodo ${ok ? "" : "mal"}">
         <div class="fila">${icono(x.servicio)}
@@ -1160,11 +1295,16 @@ function pintarServicios() {
       <div class="cable ${gatewayOk ? "ok" : "mal"}"></div>
     </div>
     <div class="bus"></div>
-    <div class="ramas">${servicios.map(rama).join("")}</div>`;
+    <div class="diagrama-sep"><span>servicios</span><hr class="espectro"></div>
+    <div class="ramas">${servicios.map((x, i) => rama(x, i)).join("")}</div>`;
 
   // el ancho de las barras se pone por js: la CSP no deja style="" en el html
   const max = Math.max(1, ...servicios.map((x) => x.ms || 0));
-  cont.querySelectorAll(".barra-ms span").forEach((b) => { b.style.width = `${Math.max(4, (Number(b.dataset.ms) / max) * 100)}%`; });
+  requestAnimationFrame(() => {
+    cont.querySelectorAll(".barra-ms span").forEach((b) => {
+      b.style.width = `${Math.max(4, (Number(b.dataset.ms) / max) * 100)}%`;
+    });
+  });
 
   document.getElementById("resumen-salud").innerHTML = gatewayOk
     ? `<span class="chip ${bien === 6 ? "ok" : "mal"}">${bien} de 6 servicios ok</span>
@@ -1278,6 +1418,13 @@ async function navegar() {
 
   pintarNav(camino);
   pintarAnuncio();
+  document.getElementById("fondo-login")?.remove();
+  if (camino === "#/login") {
+    const _fl = document.createElement("div");
+    _fl.id = "fondo-login"; _fl.className = "fondo-login";
+    document.body.prepend(_fl);
+  }
+  actualizarBotoncapa(camino);
   app.innerHTML = `<main class="contenedor"><p class="cargando">Cargando</p></main>`;
   let pagina;
   try {
@@ -1315,6 +1462,7 @@ document.addEventListener("keydown", (ev) => {
   if (fila && ev.key === "Enter") ir(fila.dataset.ir);
 });
 
+iniciarCapa();
 window.addEventListener("hashchange", navegar);
 revisarSalud();
 setInterval(() => { if (!document.hidden && !estado.reloj) revisarSalud(); }, 20000);
