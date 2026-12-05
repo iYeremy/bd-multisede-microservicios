@@ -84,8 +84,8 @@ En microservicios, cada servicio es dueño de sus datos y nadie más los lee dir
 - reportes guarda usuario y contraseña de las otras instancias;
 - las bases ya no están del todo aisladas.
 
-Es la versión más simple de explicar. La alternativa donde ninguna base se conecta a otra (un ETL
-que pasa los datos por CSV) está en la rama `feat/microservicios-reales`.
+Es la versión más simple de explicar. La alternativa sin este acople sería un ETL que pasa los datos
+por CSV; aquí se resolvió con SQL.
 
 ## Seguridad
 

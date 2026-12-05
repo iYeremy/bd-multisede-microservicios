@@ -2,7 +2,7 @@
 
 Proyecto final de Bases de Datos · Comercializadora Andina S.A.S.
 
-Este documento cubre la parte de normalización del entregable 4. El modelo relacional está en `docs/diagramas/03_modelo_relacional/` y el diccionario de datos en [`diccionario-datos.md`](../../diccionario-datos.md).
+Este documento cubre la parte de normalización del entregable 4. El modelo relacional está en `diagrama-relacional/` y el diccionario de datos en [`diccionario-datos.md`](diccionario-datos.md).
 
 ## 1. Criterios
 
@@ -14,7 +14,7 @@ Este documento cubre la parte de normalización del entregable 4. El modelo rela
 
 - Un **atributo primo** es el que forma parte de alguna clave candidata. La 3FN se evalúa sobre **todas** las claves candidatas, no solo sobre la PK declarada.
 - Las tablas fragmentadas (`inv_*`, `ped_*`, `det_ped_*`) tienen la misma estructura en las cuatro sedes, así que se analizan como una sola relación lógica: `inventarios`, `pedidos_venta` y `detalle_pedido`.
-- **Una base por microservicio no cambia el análisis.** La normalización se evalúa tabla por tabla, mirando sus dependencias funcionales. Que `clientes` esté en `andina_catalogo` y `pedidos_venta` en `andina_ventas` no cambia que `id_cliente → nombre_cliente` haya que sacarlo del pedido. Lo que sí cambia es **cómo se controla** la referencia que queda: dentro de una base es una FK; entre bases no puede haber FK, y queda como identificador compartido (ver el [diccionario](../../diccionario-datos.md)).
+- **Una base por microservicio no cambia el análisis.** La normalización se evalúa tabla por tabla, mirando sus dependencias funcionales. Que `clientes` esté en `andina_catalogo` y `pedidos_venta` en `andina_ventas` no cambia que `id_cliente → nombre_cliente` haya que sacarlo del pedido. Lo que sí cambia es **cómo se controla** la referencia que queda: dentro de una base es una FK; entre bases no puede haber FK, y queda como identificador compartido (ver el [diccionario](diccionario-datos.md)).
 
 ## 2. Proceso de normalización: el pedido de venta
 
@@ -22,7 +22,7 @@ Este ejemplo muestra cómo se llega a las tablas de ventas desde el documento qu
 
 El recorrido completo, que se explica paso a paso abajo:
 
-![Recorrido del pedido de 0FN a 3FN](../../diagramas/05_normalizacion/pasos.png)
+![Recorrido del pedido de 0FN a 3FN](diagramas-normalizacion/pasos.png)
 
 | Paso | Qué se busca | Ejemplo en el pedido |
 | --- | --- | --- |
@@ -170,7 +170,7 @@ En `detalle_pedido`, `pagos` y `devoluciones`, `id_sede` no es redundante: forma
 
 **Dependencia:** cada almacén pertenece a una sola sede (RN-02), así que `id_almacen → id_sede`. Lo contrario no se cumple: el CEDI tiene dos almacenes (4 y 5).
 
-![Dependencias de inventarios](../../diagramas/05_normalizacion/dependencias_inventarios.png)
+![Dependencias de inventarios](diagramas-normalizacion/dependencias_inventarios.png)
 
 La flecha de abajo es la dependencia parcial: `id_sede` no necesita a `id_producto`, le basta con `id_almacen`.
 
@@ -186,13 +186,13 @@ La flecha de abajo es la dependencia parcial: `id_sede` no necesita a `id_produc
 
 **Alternativa evaluada:** quitar `id_sede` y fragmentar por almacén, con `CHECK (id_almacen = 1)` en Bogotá, … y `CHECK (id_almacen IN (4, 5))` en el CEDI. La tabla quedaría en 3FN y la fragmentación seguiría siendo por sede, pero se apartaría de la estructura del enunciado y el `CHECK` dependería de los identificadores de los almacenes. Se mantiene la versión del enunciado.
 
-> **Aceptado.** El profesor revisó esta decisión y la aprobó: una **desnormalización** (romper a propósito una forma normal) es válida cuando está justificada y documentada, como aquí.
+> **Aceptado.** Esta desnormalización se acepta porque está justificada por la fragmentación y queda documentada aquí. Romper a propósito una forma normal es válido cuando el motivo está claro y se deja escrito.
 
 ### 4.2 `id_sede` en pedidos_venta: cumple 3FN
 
 Aquí también se cumple `id_almacen → id_sede`, pero la situación es distinta:
 
-![Dependencias de pedidos_venta](../../diagramas/05_normalizacion/dependencias_pedidos.png)
+![Dependencias de pedidos_venta](diagramas-normalizacion/dependencias_pedidos.png)
 
 `id_pedido` aparece dos veces porque forma parte de las dos claves. La diferencia con inventarios: aquí `id_sede` **es parte de una clave candidata** (es primo), y la 3FN permite que un atributo primo dependa de algo que no es clave.
 

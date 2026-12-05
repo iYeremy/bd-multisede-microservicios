@@ -1,7 +1,7 @@
--- 05_reportes/vistas.sql
--- vistas de reportes (base andina_reportes). ver README.md.
--- son MATERIALIZADAS: guardan el resultado y se actualizan con
--- refrescar.sql. traen los datos de las otras bases con dblink.
+-- Copia para lectura: vistas de reportes (original en sql/05_reportes/vistas.sql)
+-- Vistas materializadas de andina_reportes: juntan los fragmentos de las cuatro sedes
+-- y traen el resto de datos de las otras bases con dblink.
+-- Para refrescarlas se usa sql/05_reportes/refrescar.sql (desde la raíz del repo).
 
 CREATE SCHEMA reportes;
 COMMENT ON SCHEMA reportes IS 'Microservicio de Reportes Corporativos: vistas materializadas que traen los datos por dblink';

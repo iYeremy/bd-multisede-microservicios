@@ -50,7 +50,7 @@ func (s *Servicio) login(w http.ResponseWriter, r *http.Request) {
 	}
 	// MaxBytesReader: no aceptar cuerpos gigantes
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&datos); err != nil || datos.Usuario == "" {
-		plataforma.ResponderError(w, http.StatusBadRequest, "manda {\"usuario\": \"...\", \"password\": \"...\"}")
+		plataforma.ResponderError(w, http.StatusBadRequest, "usuario y contrasena son obligatorios")
 		return
 	}
 	token, u, err := s.Login(r.Context(), datos.Usuario, datos.Password)

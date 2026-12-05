@@ -6,13 +6,14 @@ Cada prueba con lo que se esperaba y lo que **de verdad** salió. Hay dos grupos
 
 1. **Pruebas de la base de datos** (`sql/08_pruebas/pruebas.sql`): restricciones, fragmentos,
    permisos y aislamiento entre instancias. Salida completa en [`evidencias.txt`](evidencias.txt)
-   (local) y [`evidencias-neon.txt`](evidencias-neon.txt) (Neon): dan **exactamente lo mismo**.
+   (local) y [`evidencias-neon.txt`](evidencias-neon.txt) (Neon): dan los mismos resultados; lo que
+   cambia son las cadenas de conexión y los tiempos.
 2. **Pruebas del backend** (`scripts/probar_backend.sh` y `go test`): lo mismo visto desde la
    aplicación. Salida en [`evidencias-backend.txt`](evidencias-backend.txt).
 
 Las pruebas que modifican datos van dentro de `BEGIN ... ROLLBACK`: no dejan nada guardado.
 
-**Resultado: las 40 pruebas de la base y las 31 del backend dan lo esperado.**
+**Resultado: las 40 pruebas de la base y las 53 del backend dan lo esperado.**
 
 Cómo leer la tabla: **Como** es el usuario con el que corre la prueba (`SET ROLE`; `postgres` es el dueño). **Evidencia** lleva a la línea de [`evidencias.txt`](evidencias.txt) donde está el resultado y a la línea de `pruebas.sql` donde está el SQL completo.
 
@@ -89,9 +90,10 @@ Cómo leer la tabla: **Como** es el usuario con el que corre la prueba (`SET ROL
 
 ## 2. Pruebas del backend
 
-`scripts/probar_backend.sh` hace lo mismo que un navegador: todo entra por el gateway. Se corrió en
-cuatro ambientes y dio **31 de 31** en todos: local, Docker contra Neon y la VM de Azure contra
-Neon (Docker con las bases locales dio 30 de 30, antes de agregar la prueba del bloqueo de login).
+`scripts/probar_backend.sh` hace lo mismo que un navegador: todo entra por el gateway. La versión
+con escrituras se corrió en local y dio **53 de 53**. La corrida anterior (31 pruebas) se había
+hecho en cuatro ambientes: local, Docker con las bases locales, Docker contra Neon y la VM de Azure
+contra Neon.
 
 | Grupo | Qué se prueba | Esperado | ✓ |
 | --- | --- | --- | --- |
@@ -114,6 +116,19 @@ Neon (Docker con las bases locales dio 30 de 30, antes de agregar la prueba del 
 | Pedidos | Cliente que no existe | 400, no se guarda | ✓ |
 | Pedidos | Producto repetido en el pedido | 400, no se guarda | ✓ |
 | Pedidos | Gerencia intenta crear un pedido | 403 | ✓ |
+| Pagos | Un medio de pago que no existe | 400, no se guarda | ✓ |
+| Pagos | Registrar un pago confirmado | 201, baja el saldo | ✓ |
+| Pagos | Un pago mayor que el saldo | 409, no se guarda | ✓ |
+| Pedidos | Confirmar y entregar en orden | 200 en cada paso | ✓ |
+| Pedidos | Volver a un estado anterior o anular uno entregado | 409 | ✓ |
+| Compras | Recibir más de lo pendiente o un producto ajeno | 400 | ✓ |
+| Compras | Recepción parcial | 201, la orden queda `PARCIAL` y el stock sube | ✓ |
+| Compras | Reintentar el ingreso a inventarios | 200 con `aplicado:false`: no duplica stock | ✓ |
+| Inventarios | Un usuario de inventario despacha de otra sede | 403 | ✓ |
+| Inventarios | Despachar una transferencia | 200, resta del origen y pasa a `DESPACHADA` | ✓ |
+| Inventarios | Despacharla o recibirla dos veces | 409 | ✓ |
+| Inventarios | Recibir con un producto ajeno | 400 | ✓ |
+| Inventarios | Recibir la transferencia | 200, suma al destino y pasa a `RECIBIDA` | ✓ |
 | Reportes | El pedido nuevo aparece en el reporte tras refrescar | Sí (consistencia eventual) | ✓ |
 | Sesión | Logout, y después intentar entrar | 401 | ✓ |
 

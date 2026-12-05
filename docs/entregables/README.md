@@ -4,16 +4,10 @@ Proyecto final de Bases de Datos · Comercializadora Andina S.A.S.
 
 Esta carpeta tiene **lo que pide la sección 12 del [enunciado](../enunciado.pdf)**, una carpeta por
 entregable y en el mismo orden, para revisarlo punto por punto. Son **copias**: los originales
-siguen en `docs/` y `sql/`. Se arma con:
+siguen en `docs/` y `sql/`
 
-```bash
-scripts/armar_entregables.sh     # borra y vuelve a copiar todo (menos este README)
-```
+Antes de ejecutar algo, mirar [LEEME.txt](LEEME.txt). Para solo revisar, no hace falta ejecutar nada.
 
-Los scripts SQL copiados son para leerlos; para **ejecutar** la solución se usa la raíz del
-proyecto (`scripts/correr.sh config/local.env`, ver el entregable 14).
-
----
 
 ## 1. Los 15 entregables (sección 12 del enunciado)
 
@@ -26,7 +20,7 @@ proyecto (`scripts/correr.sh config/local.env`, ver el entregable 14).
 | 5 | Descripción de esquemas, servicios, fragmentos por sede y vistas de integración | [05](05-esquemas-servicios-fragmentos-vistas/) | `distribucion.md`: instancias y bases, por qué **no** es la simulación académica, condición de fragmentación, cobertura, cómo se evita la duplicación, claves, vistas unificadas, locales y corporativas con su procedencia. `despliegue.md`: cómo se levanta cada instancia | ✓ |
 | 6 | Scripts SQL de creación de esquemas, tablas, claves y restricciones | [06](06-scripts-estructura/) | `run_all.sql` y `00_config`, `01_bases`, `02_tablas`, `03_dblink` | ✓ |
 | 7 | Scripts de inserción o generación reproducible de datos de prueba | [07](07-scripts-datos-prueba/) | `04_datos`: un script por servicio, con semilla fija (siempre los mismos datos) | ✓ |
-| 8 | Scripts de usuarios, roles, concesión y revocación de permisos | [08](08-scripts-seguridad/) | `06_roles`: un script por instancia con `CREATE ROLE`, `GRANT` y `REVOKE`, y en su README la **matriz de permisos** por rol, esquema y operación | ✓ |
+| 8 | Scripts de usuarios, roles, concesión y revocación de permisos | [08](08-scripts-seguridad/) | `06_roles`: un script por instancia con `CREATE ROLE` y `GRANT`; hay un `REVOKE` demostrativo en ventas (no en todos los scripts), y en su README la **matriz de permisos** por rol, esquema y operación | ✓ |
 | 9 | Scripts de fragmentación de datos y vistas unificadas por sede | [09](09-scripts-fragmentacion-vistas-unificadas/) | `fragmentos/`: las tablas por sede con su `CHECK (id_sede = n)` (inventarios y ventas) y las vistas locales por sede; `vistas-unificadas/`: las vistas `UNION ALL` que juntan los fragmentos | ✓ |
 | 10 | Scripts de al menos diez vistas SQL | [10](10-scripts-vistas/) | `05_reportes`: las 10 vistas del enunciado + 3 unificadas + la de última actualización, y `refrescar.sql` | ✓ |
 | 11 | Scripts de las veinte consultas avanzadas numeradas | [11](11-scripts-consultas/) | `07_consultas/consultas.sql` (Consulta 1 a 20) y su README con qué recurso SQL usa cada una | ✓ |
@@ -59,7 +53,7 @@ Cada sección del enunciado, y dónde se comprueba que se cumple.
 | 7 | Explicar en el informe la diferencia con la simulación académica | `distribucion.md` ("No es una simulación académica") y `conclusiones.md`, sección 2 | ✓ |
 | 8 | Seis roles, scripts CREATE ROLE / GRANT / REVOKE, matriz de permisos | `08-scripts-seguridad/06_roles/` y su README | ✓ |
 | 8 | 2+ accesos permitidos y 2+ denegados | 16 pruebas de permisos (9.x) en `matriz-pruebas.md` | ✓ |
-| 8 | El vendedor solo con pedidos y pagos **de su sede** | Pedidos: fragmentos (9.4). Pagos y devoluciones: vistas locales (9.9a–9.9d) | ✓ |
+| 8 | El vendedor solo con pedidos y pagos **de su sede** | Pedidos: fragmentos (9.4). Pagos: vistas locales de pagos (9.9a–9.9d). Devoluciones: vistas y permisos definidos, sin prueba en esos bloques | ✓ |
 | 9.2 | Condición de fragmentación, cobertura, cómo se evita la duplicación, claves y vista unificada (no solo un `WHERE`) | `distribucion.md`, sección 3; `CHECK (id_sede = n)` en cada fragmento (prueba 4b) | ✓ |
 | 10 | Datos mínimos (4 meses, 80 productos, 100 clientes, 300 pedidos, 60 órdenes, 25 transferencias, 20 devoluciones) | 6 meses; volumen al final de `evidencias.txt`; los 12 escenarios en `conclusiones.md` | ✓ |
 | 11 | Matriz con SQL, esperado, obtenido y evidencia; las 10 pruebas mínimas | `matriz-pruebas.md`: 40 pruebas de la base, todas dan lo esperado | ✓ |
@@ -86,18 +80,3 @@ Cada sección del enunciado, y dónde se comprueba que se cumple.
 | 16 | SQL avanzado | Las 20 consultas (tabla de cobertura en `07_consultas/README.md`) | ✓ |
 | 17 | Datos suficientes, variados y coherentes | `04_datos/`; 0 huérfanos (prueba extra) | ✓ |
 | 18 | Cada entidad y vista con un responsable lógico; interacciones e integración explicadas | `COMMENT ON` con el responsable en cada tabla y vista; diagrama de arquitectura; `distribucion.md` | ✓ |
-
----
-
-## 3. Lo que se agregó además del enunciado
-
-El profesor pidió después **microservicios reales**, con backend y despliegue en la nube:
-
-- **Una instancia de PostgreSQL por servicio** (no la simulación con esquemas).
-- **Backend en Go:** un programa por microservicio y un gateway (`backend/`), con su
-  `README.md`.
-- **Front** servido por el gateway.
-- **Docker** (`docker-compose.yml`, `docker-compose.neon.yml`).
-- **Despliegue:** las bases en Neon y el backend en una VM de Azure (`docs/despliegue.md`,
-  sección 6).
-- Las pruebas del backend: `12-resultados-evidencias/evidencias-backend.txt`.

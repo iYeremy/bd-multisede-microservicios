@@ -1,7 +1,7 @@
 # 07_consultas: las 20 consultas
 
 `consultas.sql` corre en `andina_reportes`. Cada consulta empieza con un `\echo` que imprime su
-título en la salida (así se ve en `docs/evidencias.txt`).
+título en la salida (así se ve en `../../12-resultados-evidencias/evidencias.txt`).
 
 ## Antes de leerlas
 

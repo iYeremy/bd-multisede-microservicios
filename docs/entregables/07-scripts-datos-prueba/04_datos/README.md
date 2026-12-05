@@ -18,7 +18,7 @@ sus tablas.
 
 | Truco | Qué hace |
 |---|---|
-| `SELECT setseed(0.2026);` | Fija la semilla de `random()`. Los "números al azar" salen siempre iguales, así los datos son reproducibles: corras cuando corras, da lo mismo. **Cada script pone la suya**, porque cada `\c` abre una sesión nueva y la semilla no pasa de una a otra |
+| `SELECT setseed(0.2026);` | Fija la semilla de `random()`. **Todos los scripts usan la misma semilla, `0.2026`**, así los "números al azar" salen siempre iguales y los datos son reproducibles: corras cuando corras, da lo mismo. Se pone en cada script porque cada `\c` abre una sesión nueva y la semilla no pasa de una a otra |
 | `generate_series(1, 100)` | Genera las filas 1…100. Con ese número `i` se arma cada fila (clientes, órdenes…) |
 | `CREATE TEMP TABLE` | Tablas temporales: desaparecen al cerrar la sesión. Ahí se arman los datos primero y después se reparten a los fragmentos |
 | `ARRAY['a','b','c'][i]` | Sacar un valor de una lista por posición (nombres, medios de pago) |
@@ -97,5 +97,5 @@ Para que las 20 consultas den resultados interesantes (sección 10 del enunciado
 `ORDER BY random()` (elegir productos al azar para cada pedido) reparte los números al azar **en el
 orden en que PostgreSQL recorre las filas**. Si cambia la forma en que se arman las tablas
 temporales, ese orden puede cambiar y salen otros productos, aunque la semilla sea la misma. Por eso
-los datos de esta rama no son idénticos a los de la rama del ETL (los volúmenes sí). Dentro de una
-misma rama siempre salen iguales.
+los datos de este proyecto no son idénticos a los de un ETL por CSV (los volúmenes sí). Con el mismo
+orden de inserción y la semilla `0.2026`, siempre salen iguales.

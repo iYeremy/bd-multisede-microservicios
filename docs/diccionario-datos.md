@@ -36,7 +36,7 @@ Tipos usados: `INTEGER` para identificadores y cantidades (unidades enteras, S-1
 | `andina_catalogo` · `catalogo` (Catálogo y Terceros) | sedes, almacenes, categorias, productos, proveedores, producto_proveedor, clientes |
 | `andina_identidad` · `identidad` (Identidad y Accesos) | empleados, usuarios, auditoria_accesos |
 | `andina_compras` · `compras` (Compras y Abastecimiento) | ordenes_compra, detalle_orden_compra, recepciones_compra, detalle_recepcion |
-| `andina_inventarios` · `inventarios` (Inventarios y Transferencias) | inv_bogota, inv_medellin, inv_cali, inv_cedi, transferencias, detalle_transferencia |
+| `andina_inventarios` · `inventarios` (Inventarios y Transferencias) | inv_bogota, inv_medellin, inv_cali, inv_cedi, transferencias, detalle_transferencia, aplicaciones |
 | `andina_ventas` · `ventas` (Ventas y Pagos) | ped_bogota, ped_medellin, ped_cali, ped_cedi, det_ped_bogota, det_ped_medellin, det_ped_cali, det_ped_cedi, pagos, devoluciones, detalle_devolucion |
 | `andina_reportes` · `reportes` (Reportes Corporativos) | Ninguna tabla: vistas materializadas que traen los datos por `dblink` (sección 7) |
 
@@ -266,6 +266,14 @@ Productos y cantidades de cada transferencia.
 | id_producto | INTEGER | No | PK · ref → catalogo.productos | | | Producto trasladado |
 | cantidad_enviada | INTEGER | No | | | `> 0` (RN-21) | Unidades despachadas |
 | cantidad_recibida | INTEGER | Sí | | | `>= 0` (RN-21) | Unidades que llegaron. Vacía hasta recibir. Puede diferir de la enviada (RN-23). |
+
+### 4.4 aplicaciones
+Registro de ingresos que llegan de otros servicios, para que un reintento no sume dos veces.
+
+| Columna | Tipo | Nulo | Clave | Default | Restricciones | Descripción |
+| --- | --- | --- | --- | --- | --- | --- |
+| referencia | VARCHAR(80) | No | PK | | | Clave de idempotencia (por ejemplo, `recepcion:71`) |
+| aplicada_en | TIMESTAMP | No | | `now()` | | Momento en que se aplicó el ingreso |
 
 ---
 

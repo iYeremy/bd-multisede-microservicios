@@ -414,7 +414,7 @@ FROM reportes.vista_pedidos_consolidado
 WHERE id_sede = 1;
 
 \echo '--- 12.4 se refrescan los reportes ---'
-\ir ../05_reportes/refrescar.sql
+\ir ../../10-scripts-vistas/05_reportes/refrescar.sql
 
 \echo '--- 12.5 ahora el reporte si lo ve (uno mas que en 12.1) ---'
 SELECT COUNT(*) AS pedidos_bogota_en_reporte
@@ -426,7 +426,7 @@ WHERE id_sede = 1;
 \c :conn_ventas
 DELETE FROM ventas.ped_bogota WHERE id_pedido = :pedido_prueba;
 \c :conn_reportes
-\ir ../05_reportes/refrescar.sql
+\ir ../../10-scripts-vistas/05_reportes/refrescar.sql
 
 -- refrescar.sql prende ON_ERROR_STOP; se vuelve a apagar
 \set ON_ERROR_STOP off

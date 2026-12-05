@@ -6,6 +6,7 @@ package ventas
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -29,7 +30,48 @@ var (
 	ErrSedeInvalida = errors.New("sede invalida")
 	// ErrNoExiste: el pedido no existe en el fragmento de la sede.
 	ErrNoExiste = errors.New("no existe")
+	// ErrTransicion: el cambio de estado no sigue la maquina de estados.
+	ErrTransicion = errors.New("transicion de estado invalida")
+	// ErrPedidoAnulado: un pedido anulado ya no recibe pagos.
+	ErrPedidoAnulado = errors.New("el pedido esta anulado")
+	// ErrSaldoExcedido: los pagos confirmados no pueden superar el total.
+	ErrSaldoExcedido = errors.New("el pago supera el saldo pendiente")
 )
+
+// transiciones es la maquina de estados de un pedido (RN-29 y dominio de
+// estados): PENDIENTE -> CONFIRMADO -> ENTREGADO, o ANULADO desde los dos
+// primeros. un estado no se puede devolver.
+var transiciones = map[string][]string{
+	"PENDIENTE":  {"CONFIRMADO", "ANULADO"},
+	"CONFIRMADO": {"ENTREGADO", "ANULADO"},
+	"ENTREGADO":  {},
+	"ANULADO":    {},
+}
+
+// TransicionValida dice si un pedido puede pasar de "actual" a "nueva".
+// repetir el mismo estado es un no-op valido (idempotencia).
+func TransicionValida(actual, nueva string) bool {
+	if actual == nueva {
+		return true
+	}
+	for _, estado := range transiciones[actual] {
+		if estado == nueva {
+			return true
+		}
+	}
+	return false
+}
+
+// EstadosSiguientes lista a que estados puede pasar un pedido.
+func EstadosSiguientes(actual string) []string {
+	return append([]string{}, transiciones[actual]...)
+}
+
+// EstadoValido dice si el nombre del estado existe en la maquina.
+func EstadoValido(estado string) bool {
+	_, ok := transiciones[estado]
+	return ok
+}
 
 func fragmentoDe(sede int) (fragmento, error) {
 	f, ok := fragmentos[sede]
@@ -186,4 +228,175 @@ func (s *Servicio) Crear(ctx context.Context, np NuevoPedido) (Pedido, error) {
 		return tx.SendBatch(ctx, lote).Close() // error: ROLLBACK; nil: COMMIT
 	})
 	return p, err
+}
+
+// CambiarEstado aplica la maquina de estados a un pedido de la sede.
+func (s *Servicio) CambiarEstado(ctx context.Context, sede, id int, nuevo string) (Pedido, error) {
+	f, err := fragmentoDe(sede)
+	if err != nil {
+		return Pedido{}, err
+	}
+
+	var p Pedido
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var actual string
+		err := tx.QueryRow(ctx, `
+			SELECT estado FROM `+f.pedidos.Sanitize()+`
+			WHERE id_pedido = $1
+			FOR UPDATE`, id).Scan(&actual)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoExiste
+		}
+		if err != nil {
+			return err
+		}
+		if !TransicionValida(actual, nuevo) {
+			return fmt.Errorf("%w: de %s a %s", ErrTransicion, actual, nuevo)
+		}
+		return tx.QueryRow(ctx, `
+			UPDATE `+f.pedidos.Sanitize()+`
+			SET estado = $2
+			WHERE id_pedido = $1
+			RETURNING `+columnasPedido, id, nuevo).
+			Scan(&p.IDSede, &p.IDPedido, &p.IDAlmacen, &p.IDCliente, &p.IDEmpleado,
+				&p.FechaPedido, &p.Estado, &p.TotalCentavos)
+	})
+	return p, err
+}
+
+// Pago es una fila de ventas.pagos.
+type Pago struct {
+	IDPago        int       `json:"id_pago"`
+	IDSede        int       `json:"id_sede"`
+	IDPedido      int       `json:"id_pedido"`
+	FechaPago     time.Time `json:"fecha_pago"`
+	ValorCentavos int64     `json:"valor_centavos"`
+	MedioPago     string    `json:"medio_pago"`
+	Estado        string    `json:"estado"`
+}
+
+// NuevoPago es un pago ya validado por el handler.
+type NuevoPago struct {
+	Sede          int
+	Pedido        int
+	ValorCentavos int64
+	MedioPago     string
+	Estado        string
+	Fecha         *time.Time
+}
+
+// RegistrarPago guarda un pago del pedido y devuelve el saldo que queda.
+// bloquea el pedido para que dos pagos simultaneos no se salten el saldo.
+func (s *Servicio) RegistrarPago(ctx context.Context, np NuevoPago) (Pago, int64, error) {
+	f, err := fragmentoDe(np.Sede)
+	if err != nil {
+		return Pago{}, 0, err
+	}
+
+	var p Pago
+	var saldo int64
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var estado string
+		var total int64
+		err := tx.QueryRow(ctx, `
+			SELECT estado, (total_registrado * 100)::bigint
+			FROM `+f.pedidos.Sanitize()+`
+			WHERE id_pedido = $1
+			FOR UPDATE`, np.Pedido).Scan(&estado, &total)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoExiste
+		}
+		if err != nil {
+			return err
+		}
+		if estado == "ANULADO" {
+			return ErrPedidoAnulado
+		}
+
+		if np.Estado == "CONFIRMADO" {
+			var pagado int64
+			err := tx.QueryRow(ctx, `
+				SELECT (COALESCE(sum(valor), 0) * 100)::bigint
+				FROM ventas.pagos
+				WHERE id_sede = $1 AND id_pedido = $2 AND estado = 'CONFIRMADO'`,
+				np.Sede, np.Pedido).Scan(&pagado)
+			if err != nil {
+				return err
+			}
+			if pagado+np.ValorCentavos > total {
+				return fmt.Errorf("%w: total %d centavos, pagado %d, intento %d",
+					ErrSaldoExcedido, total, pagado, np.ValorCentavos)
+			}
+		}
+
+		err = tx.QueryRow(ctx, `
+			INSERT INTO ventas.pagos (id_sede, id_pedido, fecha_pago, valor, medio_pago, estado)
+			VALUES ($1, $2, COALESCE($3::date, CURRENT_DATE), $4::numeric / 100, $5, $6)
+			RETURNING id_pago, fecha_pago`,
+			np.Sede, np.Pedido, np.Fecha, np.ValorCentavos, np.MedioPago, np.Estado).
+			Scan(&p.IDPago, &p.FechaPago)
+		if err != nil {
+			return err
+		}
+		p.IDSede, p.IDPedido = np.Sede, np.Pedido
+		p.ValorCentavos, p.MedioPago, p.Estado = np.ValorCentavos, np.MedioPago, np.Estado
+
+		var pagado int64
+		err = tx.QueryRow(ctx, `
+			SELECT (COALESCE(sum(valor), 0) * 100)::bigint
+			FROM ventas.pagos
+			WHERE id_sede = $1 AND id_pedido = $2 AND estado = 'CONFIRMADO'`,
+			np.Sede, np.Pedido).Scan(&pagado)
+		if err != nil {
+			return err
+		}
+		saldo = max(total-pagado, 0)
+		return nil
+	})
+	return p, saldo, err
+}
+
+// PagosDe devuelve los pagos de un pedido y su saldo confirmado.
+func (s *Servicio) PagosDe(ctx context.Context, sede, id int) ([]Pago, int64, error) {
+	f, err := fragmentoDe(sede)
+	if err != nil {
+		return nil, 0, err
+	}
+	var total int64
+	err = s.db.QueryRow(ctx, `
+		SELECT (total_registrado * 100)::bigint
+		FROM `+f.pedidos.Sanitize()+`
+		WHERE id_pedido = $1`, id).Scan(&total)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, 0, ErrNoExiste
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+
+	rows, err := s.db.Query(ctx, `
+		SELECT id_pago, id_sede, id_pedido, fecha_pago, (valor * 100)::bigint, medio_pago, estado
+		FROM ventas.pagos
+		WHERE id_sede = $1 AND id_pedido = $2
+		ORDER BY fecha_pago, id_pago`, sede, id)
+	if err != nil {
+		return nil, 0, err
+	}
+	pagos, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Pago, error) {
+		var p Pago
+		err := row.Scan(&p.IDPago, &p.IDSede, &p.IDPedido, &p.FechaPago, &p.ValorCentavos,
+			&p.MedioPago, &p.Estado)
+		return p, err
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+
+	var pagado int64
+	for _, p := range pagos {
+		if p.Estado == "CONFIRMADO" {
+			pagado += p.ValorCentavos
+		}
+	}
+	return pagos, max(total-pagado, 0), nil
 }

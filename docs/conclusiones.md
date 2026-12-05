@@ -62,8 +62,8 @@ enunciado no pedía:
   puertos distintos; en la nube, 6 proyectos de Neon. Los mismos scripts sirven para los dos.
 - **Backend en Go:** un programa por microservicio, cada uno conectado solo a su instancia con su
   usuario `svc_*`, y un gateway que valida la sesión y es la única entrada.
-- **Un front** que muestra cada pantalla con el fragmento de donde salen los datos, y el estado de
-  los servicios en vivo.
+- **Un front** que muestra cada pantalla con el fragmento de donde salen los datos, permite
+  registrar pagos, recepciones y movimientos de inventario, y muestra el estado de los servicios en vivo.
 - **Docker:** todo el sistema (6 bases + backend) se levanta con un comando.
 - **Desplegado:** las bases en Neon y el backend en una VM de Azure.
 
@@ -78,7 +78,7 @@ Lo que el sistema **no** hace, o hace de forma simplificada, y por qué:
 | Los reportes van atrasados | Hasta el siguiente refresco (5 minutos) no muestran lo último | Consistencia eventual, a propósito: los reportes no cargan a las bases del día a día (prueba 12) |
 | No hay FK entre bases | La base no impide guardar un id de otra base que no existe | PostgreSQL no lo permite. Se revisa con la prueba extra (0 huérfanos) y en el backend, que valida con catálogo antes de guardar un pedido |
 | No hay triggers | Que una recepción sume al inventario no pasa solo | Son dos bases distintas: un trigger no puede tocar la otra. Es trabajo del backend (supuesto S-10) |
-| El backend solo **escribe pedidos** | Pagos, recepciones, transferencias y estados se consultan pero no se registran desde la aplicación | Alcance: con los pedidos se demuestra el flujo completo entre servicios |
+| El front no edita datos maestros | Catálogo, clientes y proveedores se consultan, pero no se crean ni se modifican desde las pantallas | El alcance del front fueron los flujos operativos; el mantenimiento de maestros queda como siguiente paso |
 | Sesiones y bloqueo de login en memoria | Si identidad se reinicia, todos vuelven a entrar | Con una sola copia de identidad es suficiente |
 | Sin HTTPS | Entre el navegador y la VM el tráfico no va cifrado (de la VM a Neon sí) | Hace falta un dominio y un certificado; se puede agregar con Caddy |
 | Todo el backend en una VM | Si la VM se apaga, se cae todo junto | Es disponibilidad, no arquitectura: cada servicio sigue siendo independiente |
@@ -90,9 +90,8 @@ Lo que el sistema **no** hace, o hace de forma simplificada, y por qué:
 
 Ordenadas de más a menos útiles:
 
-1. **Completar las escrituras del backend:** registrar pagos, recepciones (y que sumen al
-   inventario llamando a inventarios), despachar y recibir transferencias, y cambiar el estado de
-   un pedido.
+1. **Edición de datos maestros en el front:** crear y modificar productos, clientes y proveedores
+   desde las pantallas, con las mismas validaciones y roles que ya usa el backend.
 2. **Reportes sin `dblink`:** que cada servicio publique sus cambios (eventos) y reportes los
    guarde en sus propias tablas. Así reportes dejaría de depender de las tablas de los demás.
 3. **Un usuario de solo lectura** en cada instancia, solo para reportes.
@@ -103,22 +102,26 @@ Ordenadas de más a menos útiles:
    (necesita un índice único en cada vista).
 8. **Monitoreo:** métricas de cada servicio (cuánto tarda, cuántos errores) y alertas.
 
-## 5. Conclusiones
+## 5. Lo que aprendí con el proyecto
 
-- **La fragmentación por sede funciona y se nota en los permisos.** Con una tabla por sede, que un
-  vendedor no vea otra sede lo garantiza PostgreSQL con un `GRANT`, no un `WHERE` en el código. Los
-  `CHECK` impiden que una fila caiga en el fragmento equivocado, y las vistas consolidadas devuelven
-  exactamente la suma de los fragmentos.
-- **Separar en instancias tiene un precio, y hay que pagarlo a conciencia.** Al no poder hacer un
-  `JOIN` entre bases, se pierden las FK entre servicios y los reportes no pueden ser en tiempo real.
-  Se resolvió con `dblink` + vistas materializadas (consistencia eventual) y revisando la
-  integridad con consultas, y está medido en las pruebas 10, 12 y la extra.
-- **Agregar con cuidado.** La prueba 10 muestra que un solo `JOIN` entre pedidos, compras y
-  transferencias multiplica las ventas por 3,7: cada fuente se resume primero y después se juntan.
-- **Los datos cuentan una historia coherente:** el CEDI concentra el inventario y las compras,
-  Medellín es la sede con más quiebres de stock (y es justo donde hay pedidos que no se pueden
-  despachar), dos proveedores nunca cumplen, y buena parte de los faltantes se resolvería moviendo
-  mercancía entre sedes antes de comprar.
-- **Los permisos son de la base, no de la aplicación.** Incluso con el backend, cada servicio entra
-  con un usuario que solo tiene permiso sobre su instancia: si el código tuviera un error, la base
-  igual no dejaría leer lo de otro servicio.
+Más que una lista de cosas que quedaron bien, este proyecto me dejó varias ideas que antes veía en teoría y ahora entiendo mejor.
+
+**Aprendí que una base de datos no es solo "una tabla con datos".** Antes de escribir nada en SQL, tuve que pensar bien qué cosas existían en la empresa y cómo se relacionaban. El modelo E-R me sirvió para eso: ver que una sede tiene almacenes, que un pedido contiene productos, que una orden de compra puede llegar en varias recepciones y que un producto puede tener varios proveedores. Cuando ese modelo quedó claro, pasar a tablas fue mucho más fácil.
+
+**También entendí por qué se normaliza.** Al principio uno quiere poner todo en una sola tabla para que sea más rápido, pero eso trae problemas: se repite información y después no sabes cuál es la correcta. Llegar hasta tercera forma normal me ayudó a separar mejor las cosas. Por ejemplo, el precio de un producto cambia, pero el precio al que se vendió en un pedido no debería cambiar. Por eso se guarda en el detalle del pedido. Lo mismo pasa con el costo en las compras.
+
+**Aprendí a cuidar las claves y las restricciones.** Las llaves primarias y foráneas no son solo adornos: son las que evitan que entren datos raros o que quede información huérfana. Con los `CHECK` pasó algo parecido: no dejan que un producto tenga precio negativo, que una fila de inventario caiga en la sede equivocada o que un estado no válido se guarde. Al principio parece mucho detalle, pero al final es lo que hace que los datos se puedan creer.
+
+**La fragmentación por sede fue una de las partes que más me enseñó.** Separar los inventarios y los pedidos por sede me obligó a pensar en quién es dueño de cada dato. No es lo mismo preguntar "cuánto hay en Bogotá" que "cuánto hay en toda la empresa". Tuve que aprender a consultar un fragmento solo cuando la operación es local, y a unir todos cuando se quiere un reporte general. También entendí que la fragmentación no es solo partir tablas: hay que cuidar que cada registro quede en su lugar y que la suma de las partes dé el total correcto.
+
+**Lo de bases separadas me enseñó que no todo se resuelve con un `JOIN`.** Cuando cada servicio tiene su propia base, ya no puedes cruzar tablas como si estuvieran juntas. Eso obliga a pensar de otra manera: cada servicio responde por lo suyo, los identificadores compartidos ayudan a mantener la relación entre servicios, y los reportes se arman trayendo la información de cada parte. Me costó entender que esa diferencia es justo el precio de tener servicios independientes.
+
+**Aprendí que un reporte debe sumar, no mezclar.** Hay cosas que parecen sencillas, como juntar ventas, compras y transferencias, pero si se unen mal los números se multiplican. Me pasó con el reporte corporativo: una sola unión hacía que las ventas salieran casi cuatro veces más grandes. Tocar cada fuente por separado, resumirla y después unir los resultados fue la forma correcta. Esa fue una de las lecciones más claras de SQL.
+
+**También me di cuenta de que los permisos son parte del diseño.** No basta con que la aplicación esconda botones o pantallas. Si el usuario de una sede no debe ver otra sede, lo mejor es que la base tampoco se lo permita. Ahí entendí para qué sirven los roles: gerencia solo consulta, ventas escribe lo de ventas, inventarios lo suyo, y así cada persona queda dentro de lo que le corresponde.
+
+**Los datos de prueba también enseñan.** Con datos bien armados se notan cosas que en el enunciado no se ven: qué sede tiene más quiebres de stock, qué proveedores siempre llegan tarde, qué pedidos tienen saldo pendiente o qué productos se mueven entre sedes. Las consultas dejaron de ser solo ejercicios de SQL y empezaron a contar una historia del negocio.
+
+**Después apareció la parte de Go, Docker y la nube.** Esa parte no es del centro del curso, pero me ayudó a ver cómo una base de datos se usa de verdad. Go sirvió para que cada servicio tuviera su propio programa y pudiera pedirle datos a otro servicio. Docker sirvió para levantar todo junto sin estar configurando cada cosa a mano. Y desplegar en Neon y Azure me mostró que una base local y una base en la nube se parecen, pero no son iguales: hay que pensar en conexiones, permisos, latencia y en qué pasa si algo se reinicia.
+
+**Al final, lo que más me llevo es que una base de datos bien hecha no es la que tiene más tablas ni la consulta más difícil, sino la que organiza bien la información, cuida las reglas del negocio y responde preguntas útiles sin inventar datos ni duplicarlos.** Este proyecto me sirvió para entender eso en el curso y también para probar cómo se ve ese mismo trabajo cuando se sale de la máquina local y se arma como un sistema más grande.
