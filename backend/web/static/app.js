@@ -41,7 +41,7 @@ const MENU = [
   { ruta: "#/catalogo", texto: "Catálogo", roles: [ADM, GER, INV, COM, VEN] },
   { ruta: "#/clientes", texto: "Clientes", roles: [ADM, VEN] },
   { ruta: "#/auditoria", texto: "Auditoría", roles: [AUD, ADM] },
-  { ruta: "#/estado", texto: "Servicios" },
+  { ruta: "#/estado", texto: "Servicios", roles: [ADM] },
 ];
 
 const estado = {
@@ -346,9 +346,11 @@ function pintarAnuncio() {
   }
   const u = estado.usuario;
   const quien = u ? `<span class="tenue">${esc(nombreSede(u.id_sede))} · ${esc(NOMBRE_ROL[u.rol] || u.rol)}</span>` : "";
+  // solo el administrador necesita el diagrama de servicios desde la barra
+  const verServicios = puede(ADM) ? `<a href="#/estado" class="tenue flecha">Ver servicios</a>` : "";
   document.getElementById("anuncio").innerHTML = `<div class="anuncio">
     <span class="puntos">${puntos}</span><span>${esc(texto)}</span>${quien}
-    <a href="#/estado" class="tenue flecha">Ver servicios</a></div>`;
+    ${verServicios}</div>`;
 }
 
 function pintarNav(camino) {
@@ -472,7 +474,7 @@ function paginaInicio() {
     { id: "catalogo", ruta: "#/catalogo", roles: [ADM, GER, INV, COM, VEN], titulo: "Catálogo", texto: "Los 80 productos, con su categoría y precio de lista." },
     { id: "clientes", ruta: "#/clientes", roles: [ADM, VEN], titulo: "Clientes", texto: "Personas y empresas que compran en las sedes." },
     { id: "auditoria", ruta: "#/auditoria", roles: [AUD, ADM], titulo: "Auditoría", texto: "Quién entró, qué consultó y cuándo." },
-    { id: "servicios", ruta: "#/estado", titulo: "Servicios", texto: "El estado de la plataforma en vivo." },
+    { id: "servicios", ruta: "#/estado", roles: [ADM], titulo: "Servicios", texto: "El estado de la plataforma en vivo." },
   ].filter((t) => !t.roles || t.roles.includes(u.rol));
 
   const fragmentos = [VEN, INV, ADM].includes(u.rol)
