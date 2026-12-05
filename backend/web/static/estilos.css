@@ -552,9 +552,14 @@ main { animation: entrada-pagina 0.45s var(--curva) both; }
 .login-animar-3 { animation: login-entrada 0.9s 0.28s var(--curva) both; }
 .login-animar-4 { animation: login-entrada 0.9s 0.36s var(--curva) both; }
 
-/* botón flotante "capa de datos" */
-.boton-capa {
+/* contenedor con los botones flotantes */
+.barra-botones {
   position: fixed; bottom: 24px; right: 24px; z-index: 100;
+  display: flex; gap: 10px; align-items: center;
+}
+
+/* botones flotantes: capa de datos y flujo técnico */
+.boton-capa, .boton-flujo {
   background: rgba(18, 18, 18, 0.90);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--borde-fuerte); border-radius: 9999px;
@@ -565,8 +570,9 @@ main { animation: entrada-pagina 0.45s var(--curva) both; }
   box-shadow: 0 4px 32px rgba(0, 0, 0, 0.5);
   user-select: none;
 }
-.boton-capa:hover { color: var(--blanco); border-color: var(--ceniza); transform: translateY(-2px); box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6); }
-.boton-capa.activo { color: var(--blanco); border-color: var(--ceniza); }
+.boton-capa:hover, .boton-flujo:hover { color: var(--blanco); border-color: var(--ceniza); transform: translateY(-2px); box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6); }
+.boton-capa.activo, .boton-flujo.activo { color: var(--blanco); border-color: var(--ceniza); }
+.boton-flujo svg { width: 13px; height: 13px; opacity: 0.8; }
 .capa-dot { width: 7px; height: 7px; border-radius: 9999px; flex-shrink: 0; transition: background 0.4s, box-shadow 0.4s; }
 .capa-dot.ok    { background: var(--ok);  box-shadow: 0 0 7px rgba(74, 222, 128, 0.7); }
 .capa-dot.mal   { background: var(--mal); box-shadow: 0 0 7px rgba(248, 113, 113, 0.7); }
@@ -700,4 +706,118 @@ main { animation: entrada-pagina 0.45s var(--curva) both; }
   .login-animar-2, .login-animar-3, .login-animar-4,
   .poligonos-login, .titulo-iri { animation: none; }
   .barra-ms span, .poligonos-login { transition: none; }
+}
+
+/* panel lateral de flujo técnico (mismo patrón que capa-panel pero más ancho) */
+.flujo-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 201;
+  width: min(440px, 94vw);
+  background: #0b0b0b; border-left: 1px solid var(--borde);
+  transform: translateX(100%);
+  transition: transform 0.85s var(--curva);
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 18px;
+  padding: 24px 20px 40px;
+}
+.flujo-panel.visible { transform: translateX(0); }
+
+/* árbol de fragmentos (estilo terminal) */
+.flujo-arbol {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  background: var(--negro);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 14px 16px;
+}
+.flujo-arbol-titulo {
+  color: var(--blanco); font-weight: 600;
+  padding-bottom: 10px; margin-bottom: 10px;
+  border-bottom: 1px solid var(--borde);
+  display: flex; align-items: center; gap: 8px;
+}
+.flujo-arbol-titulo .icono { margin: 0; width: 24px; height: 24px; }
+.flujo-arbol-titulo .icono svg { width: 12px; height: 12px; }
+.flujo-arbol-items { display: flex; flex-direction: column; gap: 4px; }
+.flujo-arbol-item {
+  color: var(--ceniza); padding: 3px 0 3px 18px;
+  position: relative; transition: color 0.3s var(--curva);
+  display: flex; align-items: center;
+}
+.flujo-arbol-item::before {
+  content: "├─"; position: absolute; left: 0; color: var(--borde-fuerte);
+}
+.flujo-arbol-item:last-child::before { content: "└─"; }
+.flujo-arbol-item.activo { color: var(--blanco); font-weight: 600; }
+.flujo-arbol-item.activo::before { color: var(--ok); content: "├▸"; }
+.flujo-arbol-item.activo:last-child::before { content: "└▸"; }
+.marca-tu {
+  margin-left: 12px; font-size: 11px; color: var(--ok);
+  font-weight: 500; font-family: var(--fuente);
+  padding: 2px 8px; border-radius: 9999px; border: 1px solid rgba(74, 222, 128, 0.35);
+}
+
+/* pasos numerados con conectores */
+.flujo-pasos { display: flex; flex-direction: column; gap: 14px; }
+.flujo-paso { display: flex; gap: 12px; position: relative; }
+.flujo-paso::after {
+  content: ""; position: absolute;
+  left: 11px; top: 26px; height: calc(100% - 18px);
+  width: 1px; background: var(--borde);
+}
+.flujo-paso:last-child::after { display: none; }
+.flujo-numero {
+  flex-shrink: 0; z-index: 1;
+  width: 22px; height: 22px; border-radius: 9999px;
+  background: var(--carbon); border: 1px solid var(--borde-fuerte);
+  color: var(--blanco); font-size: 11px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  font-family: ui-monospace, Menlo, monospace;
+}
+.flujo-paso-contenido { padding-top: 1px; flex: 1; }
+.flujo-paso-label { color: var(--blanco); font-size: 13px; font-weight: 500; line-height: 1.35; }
+.flujo-paso-detalle {
+  color: var(--ceniza); font-size: 11px; margin-top: 4px;
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+/* reglas clave: lista con flechas */
+.flujo-reglas { display: flex; flex-direction: column; gap: 10px; }
+.flujo-regla {
+  display: flex; gap: 10px; align-items: baseline;
+  font-size: 13px; color: var(--niebla); line-height: 1.45;
+}
+.flujo-regla::before { content: "→"; color: var(--ceniza); flex-shrink: 0; }
+
+/* hub central (para catálogo/clientes) */
+.flujo-hub {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: auto auto auto;
+  grid-template-areas:
+    ".     a     ."
+    "b     h     c"
+    ".     d     .";
+  gap: 10px;
+  padding: 8px 0;
+}
+.flujo-hub .hub-n {
+  padding: 10px 12px; background: var(--carbon); border: 1px solid var(--borde);
+  border-radius: var(--radio); font-size: 12px; color: var(--niebla);
+  text-align: center;
+  position: relative;
+}
+.flujo-hub .hub-n.centro {
+  font-weight: 600; color: var(--blanco); background: #121212;
+  border: 1px solid var(--borde-fuerte); grid-area: h;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 0 30px rgba(255, 185, 49, 0.15);
+  padding: 14px 12px;
+}
+.flujo-hub .hub-a { grid-area: a; }
+.flujo-hub .hub-b { grid-area: b; }
+.flujo-hub .hub-c { grid-area: c; }
+.flujo-hub .hub-d { grid-area: d; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flujo-panel { transition: none; }
 }

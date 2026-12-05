@@ -369,6 +369,7 @@ async function revisarSalud() {
   }
   pintarAnuncio();
   actualizarBotoncapa(leerHash().camino);
+  actualizarBotonFlujo(leerHash().camino);
   return estado.salud;
 }
 
@@ -383,8 +384,7 @@ function paginaLogin() {
     marco: false,
     html: `<section class="login">
       <div>
-        <span class="chip brillo login-animar-1">6 microservicios · 4 sedes · 1 gateway</span>
-        <h1 class="display margen-titulo login-animar-2 titulo-iri">Comercializadora Andina</h1>
+        <h1 class="display margen-titulo login-animar-1 titulo-iri">Comercializadora Andina</h1>
         <p class="bajada login-animar-3">Inventarios, pedidos, compras y reportes de las cuatro sedes. Cada sede ve
           lo suyo; la gerencia ve todo junto.</p>
         <div id="login-mensaje"></div>
@@ -466,10 +466,8 @@ function paginaInicio() {
   ].filter((t) => !t.roles || t.roles.includes(u.rol));
 
   const fragmentos = [VEN, INV, ADM].includes(u.rol)
-    ? `<p>Inventarios y pedidos están partidos por sede: una tabla física por cada una. Tú trabajas sobre
-        <code>ventas.ped_${suf}</code> e <code>inventarios.inv_${suf}</code>, y la sede sale de tu sesión,
-        no de lo que mande esta página.</p>`
-    : `<p>Tu rol trabaja con la información de las cuatro sedes, a través de los reportes corporativos.</p>`;
+    ? `<p>Esto es lo que necesitas día a día en tu sede. Cada quien ve solo lo suyo.</p>`
+    : `<p>Desde aquí ves la información consolidada de las cuatro sedes.</p>`;
 
   return {
     html: `<section class="bienvenida">
@@ -1224,6 +1222,7 @@ function generarContenidoCapa(camino) {
 }
 
 function abrirCapa() {
+  cerrarFlujo();
   const panel = document.getElementById("capa-panel");
   const overlay = document.getElementById("capa-overlay");
   if (!panel) return;
@@ -1236,7 +1235,8 @@ function abrirCapa() {
 
 function cerrarCapa() {
   document.getElementById("capa-panel")?.classList.remove("visible");
-  document.getElementById("capa-overlay")?.classList.remove("visible");
+  const flujoAbierto = document.getElementById("flujo-panel")?.classList.contains("visible");
+  if (!flujoAbierto) document.getElementById("capa-overlay")?.classList.remove("visible");
   document.getElementById("boton-capa")?.classList.remove("activo");
 }
 
@@ -1264,6 +1264,10 @@ function actualizarBotoncapa(camino) {
 
 function iniciarCapa() {
   if (document.getElementById("boton-capa")) return;
+  // contenedor común para los botones flotantes
+  const barra = document.createElement("div");
+  barra.id = "barra-botones"; barra.className = "barra-botones";
+
   const boton = document.createElement("button");
   boton.id = "boton-capa"; boton.className = "boton-capa";
   boton.innerHTML = `<span class="capa-dot neutro"></span>Capa de datos`;
@@ -1272,13 +1276,289 @@ function iniciarCapa() {
   overlay.id = "capa-overlay"; overlay.className = "capa-overlay";
   const panel = document.createElement("div");
   panel.id = "capa-panel"; panel.className = "capa-panel";
-  document.body.appendChild(boton);
+  barra.appendChild(boton);
+  document.body.appendChild(barra);
   document.body.appendChild(overlay);
   document.body.appendChild(panel);
   boton.addEventListener("click", () => {
     if (panel.classList.contains("visible")) cerrarCapa(); else abrirCapa();
   });
-  overlay.addEventListener("click", cerrarCapa);
+  overlay.addEventListener("click", () => { cerrarCapa(); cerrarFlujo(); });
+}
+
+// ------------------------------------------------------------------
+// flujo técnico: diagramas visuales (fragmentos, pasos, reglas)
+// ------------------------------------------------------------------
+
+const FLUJO_INFO = {
+  "inicio": {
+    tipo: "diagrama", titulo: "Arquitectura general",
+    nodos: [
+      { label: "Navegador (SPA)", icono: "navegador", detalle: "hash routing · sin frameworks" },
+      { label: "Gateway", icono: "gateway", detalle: ":8080 · valida sesión y reparte /api" },
+      { label: "6 microservicios Go", icono: "servicios", detalle: "catálogo, identidad, ventas, inventarios, compras, reportes" },
+      { label: "6 bases PostgreSQL", icono: "base", detalle: "una base por servicio, sin conexión cruzada" },
+    ],
+    reglas: [
+      "Cada servicio es un programa independiente",
+      "Si uno cae, los demás siguen funcionando",
+      "Los permisos los decide el servidor, nunca el navegador",
+    ],
+  },
+  "pedidos": {
+    tipo: "fragmento", titulo: "Fragmentación por sede",
+    base: "andina_ventas",
+    tablas: ["ped_bogota", "ped_medellin", "ped_cali", "ped_cedi"],
+    nota: "Cada sede tiene su propia tabla física. Un vendedor de Cali solo puede consultar ped_cali.",
+    reglas: [
+      "CHECK (id_sede = N) garantiza que una tabla no mezcle sedes",
+      "La sede se lee de la sesión, no de lo que mande el navegador",
+      "El precio lo fija catálogo en el momento de crear el pedido",
+    ],
+  },
+  "inventario": {
+    tipo: "fragmento", titulo: "Fragmentación por sede",
+    base: "andina_inventarios",
+    tablas: ["inv_bogota", "inv_medellin", "inv_cali", "inv_cedi"],
+    nota: "Las existencias viven partidas por sede. Un cajero solo ve el stock de su sede.",
+    reglas: [
+      "Una fila por combinación (producto, sede)",
+      "Cada producto tiene su stock mínimo configurable",
+      "Cuando existencia < mínimo, aparece la alerta de bajo stock",
+    ],
+  },
+  "transferencias": {
+    tipo: "interaccion", titulo: "Traslado entre almacenes",
+    pasos: [
+      { label: "Origen despacha", detalle: "decrementa inv_origen en transacción atómica" },
+      { label: "Transferencia en tránsito", detalle: "estado DESPACHADA" },
+      { label: "Destino recibe", detalle: "suma a inv_destino (puede ser menos de lo enviado)" },
+    ],
+    reglas: [
+      "Si un producto no alcanza, nada se descuenta",
+      "Solo la sede del almacén puede mover la transferencia",
+      "Lo recibido puede diferir de lo enviado (regla de negocio RN-23)",
+    ],
+  },
+  "compras": {
+    tipo: "interaccion", titulo: "Recepción de mercancía",
+    pasos: [
+      { label: "Compras registra la recepción", detalle: "con una referencia externa única" },
+      { label: "Compras le pide a inventarios sumar", detalle: "pasa la referencia por el request" },
+      { label: "Inventarios suma al stock", detalle: "ignora si ya vio esa referencia" },
+    ],
+    reglas: [
+      "Referencia externa única por recepción (idempotencia)",
+      "Reintentar la operación no duplica el stock",
+      "Si inventarios no responde, la recepción queda guardada para reintentar",
+    ],
+  },
+  "reportes": {
+    tipo: "dblink", titulo: "Reportes con dblink",
+    nota: "La base de reportes es independiente. Se conecta con dblink a las otras 5 bases y guarda vistas materializadas.",
+    reglas: [
+      "REFRESH MATERIALIZED VIEW cada pocos minutos",
+      "Consistencia eventual: los datos pueden ir atrás",
+      "Si una base está caída, solo falla el reporte que la usa",
+    ],
+  },
+  "catalogo": {
+    tipo: "central", titulo: "Catálogo como fuente única",
+    nota: "Catálogo guarda productos, clientes, sedes y precios. Todos los servicios le preguntan antes de operar.",
+    reglas: [
+      "Un cambio aquí se ve de inmediato en los demás servicios",
+      "Si catálogo cae, no se pueden crear pedidos (no hay precio)",
+      "Inventario y compras sobreviven: ven ids en vez de nombres",
+    ],
+  },
+  "clientes": {
+    tipo: "central", titulo: "Clientes como dato maestro",
+    nota: "Los clientes viven en catálogo, no en ventas. Ventas solo guarda id_cliente y le pregunta a catálogo cuando necesita el nombre.",
+    reglas: [
+      "Un cliente puede comprar en cualquier sede",
+      "El estado ACTIVO/INACTIVO lo decide catálogo",
+      "Un cliente inactivo no puede abrir pedido nuevo (lo rechaza ventas)",
+    ],
+  },
+  "auditoria": {
+    tipo: "auditoria", titulo: "Rastro de accesos",
+    nota: "Identidad guarda todo lo que pasa: quién entró, qué consultó, qué creó.",
+    reglas: [
+      "Contraseñas con bcrypt (nunca en texto plano)",
+      "Sesión en cookie HttpOnly (JS no la puede leer)",
+      "Cada servicio avisa a identidad después de cada operación",
+    ],
+  },
+  "estado": {
+    tipo: "diagrama", titulo: "Chequeo de salud en vivo",
+    nodos: [
+      { label: "Gateway hace GET /salud", icono: "gateway", detalle: "cada 3 segundos" },
+      { label: "Pregunta a los 6 a la vez", icono: "servicios", detalle: "en paralelo, no uno tras otro" },
+      { label: "Cada servicio hace ping a su base", icono: "base", detalle: "SELECT 1" },
+    ],
+    reglas: [
+      "Un servicio sin base responde 'sin base de datos'",
+      "Un servicio apagado no responde nada (caído)",
+      "El diagrama se actualiza cada 3 segundos",
+    ],
+  },
+};
+
+function generarContenidoFlujo(camino) {
+  const seg = camino.replace("#/", "").split("/")[0];
+  const info = FLUJO_INFO[seg] || null;
+  const u = estado.usuario;
+  const sufActual = u ? SUFIJO_SEDE[u.id_sede] : null;
+
+  const vacio = `
+    <div class="capa-titulo-barra">
+      <span class="capa-label">Flujo técnico</span>
+      <button class="capa-cerrar" id="cerrar-flujo-btn">× cerrar</button>
+    </div>
+    <p style="color:var(--ceniza);font-size:13px;margin:0">Sin detalles técnicos para esta pantalla.</p>`;
+  if (!info) return vacio;
+
+  let visual = "";
+  if (info.tipo === "fragmento") {
+    const items = info.tablas.map((t) => {
+      const esActivo = sufActual && t.endsWith("_" + sufActual);
+      return `<div class="flujo-arbol-item${esActivo ? " activo" : ""}">${esc(t)}${esActivo ? `<span class="marca-tu">tú estás aquí</span>` : ""}</div>`;
+    }).join("");
+    visual = `
+      <div class="flujo-arbol">
+        <div class="flujo-arbol-titulo">${icono("base")}<span>${esc(info.base)}</span></div>
+        <div class="flujo-arbol-items">${items}</div>
+      </div>`;
+  } else if (info.tipo === "interaccion") {
+    const pasos = info.pasos.map((p, i) => `
+      <div class="flujo-paso">
+        <span class="flujo-numero">${i + 1}</span>
+        <div class="flujo-paso-contenido">
+          <div class="flujo-paso-label">${esc(p.label)}</div>
+          ${p.detalle ? `<div class="flujo-paso-detalle">${esc(p.detalle)}</div>` : ""}
+        </div>
+      </div>`).join("");
+    visual = `<div class="flujo-pasos">${pasos}</div>`;
+  } else if (info.tipo === "diagrama") {
+    const nodos = info.nodos.map((n) => `
+      <div class="capa-nodo">
+        ${icono(n.icono || "servicios")}
+        <div style="flex:1"><div class="capa-nom">${esc(n.label)}</div>${n.detalle ? `<div class="capa-det">${esc(n.detalle)}</div>` : ""}</div>
+      </div>`).join('<div class="capa-conector"></div>');
+    visual = `<div class="capa-flujo">${nodos}</div>`;
+  } else if (info.tipo === "dblink") {
+    visual = `
+      <div class="flujo-arbol">
+        <div class="flujo-arbol-titulo">${icono("reportes")}<span>andina_reportes</span></div>
+        <div class="flujo-arbol-items">
+          <div class="flujo-arbol-item">dblink → andina_catalogo</div>
+          <div class="flujo-arbol-item">dblink → andina_identidad</div>
+          <div class="flujo-arbol-item">dblink → andina_ventas</div>
+          <div class="flujo-arbol-item">dblink → andina_inventarios</div>
+          <div class="flujo-arbol-item">dblink → andina_compras</div>
+          <div class="flujo-arbol-item activo">MATERIALIZED VIEW<span class="marca-tu">aquí se guarda</span></div>
+        </div>
+      </div>`;
+  } else if (info.tipo === "central") {
+    visual = `
+      <div class="flujo-hub">
+        <div class="hub-n hub-a">ventas</div>
+        <div class="hub-n hub-b">compras</div>
+        <div class="hub-n centro">catálogo</div>
+        <div class="hub-n hub-c">inventarios</div>
+        <div class="hub-n hub-d">reportes</div>
+      </div>`;
+  } else if (info.tipo === "auditoria") {
+    visual = `
+      <div class="flujo-pasos">
+        <div class="flujo-paso">
+          <span class="flujo-numero">1</span>
+          <div class="flujo-paso-contenido">
+            <div class="flujo-paso-label">Usuario entra</div>
+            <div class="flujo-paso-detalle">identidad valida password (bcrypt)</div>
+          </div>
+        </div>
+        <div class="flujo-paso">
+          <span class="flujo-numero">2</span>
+          <div class="flujo-paso-contenido">
+            <div class="flujo-paso-label">Gateway emite cookie</div>
+            <div class="flujo-paso-detalle">HttpOnly · 8 horas</div>
+          </div>
+        </div>
+        <div class="flujo-paso">
+          <span class="flujo-numero">3</span>
+          <div class="flujo-paso-contenido">
+            <div class="flujo-paso-label">Cada servicio avisa a identidad</div>
+            <div class="flujo-paso-detalle">tabla accesos_audit</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const reglasHtml = (info.reglas || []).map((r) => `<div class="flujo-regla">${esc(r)}</div>`).join("");
+  const nombrePag = seg ? seg.charAt(0).toUpperCase() + seg.slice(1) : "Sistema";
+
+  return `
+    <div class="capa-titulo-barra">
+      <span class="capa-label">Flujo técnico</span>
+      <button class="capa-cerrar" id="cerrar-flujo-btn">× cerrar</button>
+    </div>
+    <div style="font-size:13px;color:var(--niebla)">${nombrePag}</div>
+    <div class="capa-seccion-label">${esc(info.titulo || "Visualización")}</div>
+    ${visual}
+    ${info.nota ? `<p class="capa-nota">${esc(info.nota)}</p>` : ""}
+    ${reglasHtml ? `<div class="capa-seccion-label">Reglas clave</div><div class="flujo-reglas">${reglasHtml}</div>` : ""}`;
+}
+
+function abrirFlujo() {
+  cerrarCapa();
+  const panel = document.getElementById("flujo-panel");
+  if (!panel) return;
+  panel.innerHTML = generarContenidoFlujo(leerHash().camino);
+  panel.classList.add("visible");
+  document.getElementById("capa-overlay")?.classList.add("visible");
+  document.getElementById("boton-flujo")?.classList.add("activo");
+  document.getElementById("cerrar-flujo-btn")?.addEventListener("click", cerrarFlujo);
+}
+
+function cerrarFlujo() {
+  document.getElementById("flujo-panel")?.classList.remove("visible");
+  const capaAbierta = document.getElementById("capa-panel")?.classList.contains("visible");
+  if (!capaAbierta) document.getElementById("capa-overlay")?.classList.remove("visible");
+  document.getElementById("boton-flujo")?.classList.remove("activo");
+}
+
+function actualizarBotonFlujo(camino) {
+  const boton = document.getElementById("boton-flujo");
+  if (!boton) return;
+  const esPub = camino === "#/login";
+  boton.style.display = esPub ? "none" : "";
+  if (esPub) cerrarFlujo();
+  if (document.getElementById("flujo-panel")?.classList.contains("visible")) {
+    document.getElementById("flujo-panel").innerHTML = generarContenidoFlujo(camino);
+    document.getElementById("cerrar-flujo-btn")?.addEventListener("click", cerrarFlujo);
+  }
+}
+
+function iniciarFlujo() {
+  if (document.getElementById("boton-flujo")) return;
+  const boton = document.createElement("button");
+  boton.id = "boton-flujo";
+  boton.className = "boton-flujo";
+  boton.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 7l4-4M4 7l4 4M20 17H4M20 17l-4-4M20 17l-4 4"/></svg>Flujo`;
+  boton.style.display = "none";
+
+  const panel = document.createElement("div");
+  panel.id = "flujo-panel";
+  panel.className = "flujo-panel";
+
+  const barra = document.getElementById("barra-botones");
+  if (barra) barra.appendChild(boton);
+  document.body.appendChild(panel);
+
+  boton.addEventListener("click", () => {
+    if (panel.classList.contains("visible")) cerrarFlujo(); else abrirFlujo();
+  });
 }
 
 // cuanto tardo /salud desde el navegador (navegador -> gateway -> 6 servicios)
@@ -1455,6 +1735,7 @@ async function navegar() {
     document.body.prepend(_fl);
   }
   actualizarBotoncapa(camino);
+  actualizarBotonFlujo(camino);
   app.innerHTML = `<main class="contenedor"><p class="cargando">Cargando</p></main>`;
   let pagina;
   try {
@@ -1493,6 +1774,7 @@ document.addEventListener("keydown", (ev) => {
 });
 
 iniciarCapa();
+iniciarFlujo();
 window.addEventListener("hashchange", navegar);
 revisarSalud();
 setInterval(() => { if (!document.hidden && !estado.reloj) revisarSalud(); }, 20000);
