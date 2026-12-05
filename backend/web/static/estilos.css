@@ -668,8 +668,36 @@ main { animation: entrada-pagina 0.45s var(--curva) both; }
 .ramas .rama:nth-child(5) { animation-delay: 240ms; }
 .ramas .rama:nth-child(6) { animation-delay: 300ms; }
 
+/* título con gradiente iridiscente fluyendo */
+.titulo-iri {
+  background: linear-gradient(110deg,
+    #e5e5e5 10%, rgb(160, 224, 171) 32%,
+    rgb(255, 172, 46) 52%, rgb(165, 45, 37) 68%,
+    #e5e5e5 85%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  background-size: 260% 100%;
+  animation: titulo-flujo 9s var(--curva) infinite alternate;
+}
+@keyframes titulo-flujo {
+  from { background-position: 0% 50%; }
+  to   { background-position: 100% 50%; }
+}
+
+/* polígonos en login: entrada dramática + parallax */
+.poligonos-login {
+  animation: poligonos-entrada 1.6s 0.0s var(--curva) both;
+  transition: transform 0.9s var(--curva);
+  will-change: transform;
+}
+@keyframes poligonos-entrada {
+  from { opacity: 0; transform: scale(0.84) rotate(-6deg); }
+  to   { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   main, .fondo-login, .ramas .rama, .login-animar-0, .login-animar-1,
-  .login-animar-2, .login-animar-3, .login-animar-4 { animation: none; }
-  .barra-ms span { transition: none; }
+  .login-animar-2, .login-animar-3, .login-animar-4,
+  .poligonos-login, .titulo-iri { animation: none; }
+  .barra-ms span, .poligonos-login { transition: none; }
 }

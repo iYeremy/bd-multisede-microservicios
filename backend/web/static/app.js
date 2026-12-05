@@ -261,26 +261,34 @@ function columnasAuto(filas) {
 }
 
 // grafico del inicio: cuadrados redondeados girados, huecos y con brillo
-function poligonos() {
+// iri=true: versión login con colores iridiscentes (verde→ambar→oxblood)
+function poligonos(iri = false) {
   const cuadro = (tam, giro, extra = "") => {
     const p = (400 - tam) / 2;
     return `<rect x="${p}" y="${p}" width="${tam}" height="${tam}" rx="${Math.round(tam / 12)}" transform="rotate(${giro} 200 200)" ${extra}/>`;
   };
   const blancos = [[250, 8], [214, 24], [286, -12], [178, 40]];
-  return `<svg viewBox="0 0 400 400" fill="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="espectro" x1="0" y1="0" x2="1" y2="1">
+  const gradDef = iri
+    ? `<linearGradient id="espectro" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0"    stop-color="rgb(160,224,171)"/>
+        <stop offset="0.45" stop-color="rgb(255,172,46)"/>
+        <stop offset="1"    stop-color="rgb(165,45,37)"/>
+      </linearGradient>`
+    : `<linearGradient id="espectro" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0.15" stop-color="#ffb931"/><stop offset="0.3" stop-color="#ffffff"/>
         <stop offset="0.4" stop-color="#ffffff"/><stop offset="0.55" stop-color="#2e73fc"/>
-      </linearGradient>
-      <filter id="desenfoque" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+      </linearGradient>`;
+  return `<svg viewBox="0 0 400 400" fill="none" aria-hidden="true">
+    <defs>
+      ${gradDef}
+      <filter id="desenfoque" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${iri ? 9 : 7}"/></filter>
     </defs>
     <g class="giro" stroke="#fafafa" stroke-width="1.2">
-      <g filter="url(#desenfoque)" opacity="0.45">${blancos.map(([t, g]) => cuadro(t, g)).join("")}</g>
+      <g filter="url(#desenfoque)" opacity="${iri ? 0.5 : 0.45}">${blancos.map(([t, g]) => cuadro(t, g)).join("")}</g>
       ${blancos.map(([t, g], i) => cuadro(t, g, `opacity="${0.9 - i * 0.18}"`)).join("")}
     </g>
-    <g class="giro lento" stroke="url(#espectro)" stroke-width="1.6">
-      <g filter="url(#desenfoque)" opacity="0.7">${cuadro(322, 30)}</g>
+    <g class="giro lento" stroke="url(#espectro)" stroke-width="${iri ? 2 : 1.6}">
+      <g filter="url(#desenfoque)" opacity="${iri ? 0.9 : 0.7}">${cuadro(322, 30)}</g>
       ${cuadro(322, 30)}
       ${cuadro(142, -30, 'opacity="0.8"')}
     </g>
@@ -376,7 +384,7 @@ function paginaLogin() {
     html: `<section class="login">
       <div>
         <span class="chip brillo login-animar-1">6 microservicios · 4 sedes · 1 gateway</span>
-        <h1 class="display margen-titulo login-animar-2">Comercializadora Andina</h1>
+        <h1 class="display margen-titulo login-animar-2 titulo-iri">Comercializadora Andina</h1>
         <p class="bajada login-animar-3">Inventarios, pedidos, compras y reportes de las cuatro sedes. Cada sede ve
           lo suyo; la gerencia ve todo junto.</p>
         <div id="login-mensaje"></div>
@@ -390,9 +398,31 @@ function paginaLogin() {
         <div class="demo"><span class="etiqueta">Usuarios de prueba (clave: usuario + 2026)</span>
           <div class="demo-usuarios">${demo}</div></div>
       </div>
-      <div class="poligonos login-animar-0">${poligonos()}</div>
+      <div class="poligonos poligonos-login">${poligonos(true)}</div>
     </section>`,
     alMontar() {
+      // parallax suave: los polígonos siguen el cursor creando profundidad
+      const poligDiv = document.querySelector(".poligonos-login");
+      if (poligDiv) {
+        let ticking = false;
+        const onMove = (e) => {
+          if (!document.querySelector(".poligonos-login")) {
+            document.removeEventListener("mousemove", onMove);
+            return;
+          }
+          if (ticking) return;
+          ticking = true;
+          requestAnimationFrame(() => {
+            const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+            const dx = (e.clientX - cx) / cx;
+            const dy = (e.clientY - cy) / cy;
+            poligDiv.style.transform = `translate(${dx * 14}px, ${dy * 10}px)`;
+            ticking = false;
+          });
+        };
+        document.addEventListener("mousemove", onMove);
+      }
+
       document.querySelectorAll("[data-usuario]").forEach((b) => b.onclick = () => {
         document.getElementById("usuario").value = b.dataset.usuario;
         document.getElementById("password").value = b.dataset.usuario + "2026";
