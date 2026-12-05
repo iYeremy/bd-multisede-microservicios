@@ -712,7 +712,13 @@ async function paginaNuevoPedido() {
       document.getElementById("crear").onclick = async (ev) => {
         const boton = ev.currentTarget;
         const res = document.getElementById("resultado");
-        const cuerpo = { id_cliente: Number(document.getElementById("cliente").value), productos: leer() };
+        const productos = leer();
+        if (productos.length === 0) {
+          res.innerHTML = mensaje("aviso", "Falta agregar productos", "Elige al menos un producto antes de crear el pedido.");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        const cuerpo = { id_cliente: Number(document.getElementById("cliente").value), productos };
         boton.disabled = true;
         try {
           const r = await api("/api/ventas/pedidos", { metodo: "POST", cuerpo });

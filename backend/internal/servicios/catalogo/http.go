@@ -175,7 +175,7 @@ func leerIds(w http.ResponseWriter, r *http.Request) ([]int32, bool) {
 	for _, p := range partes {
 		n, err := strconv.ParseInt(strings.TrimSpace(p), 10, 32)
 		if err != nil || n <= 0 {
-			plataforma.ResponderError(w, http.StatusBadRequest, "ids invalidos: "+p)
+			plataforma.ResponderError(w, http.StatusBadRequest, "la lista de ids tiene un valor no valido: "+p)
 			return nil, false
 		}
 		ids = append(ids, int32(n))

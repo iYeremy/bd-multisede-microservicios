@@ -149,25 +149,25 @@ func (h *handlers) crearPago(w http.ResponseWriter, r *http.Request, u plataform
 		return
 	}
 	if sp.IDPedido <= 0 || sp.ValorCentavos <= 0 {
-		plataforma.ResponderError(w, http.StatusBadRequest, "id_pedido y valor_centavos deben ser mayores que cero")
+		plataforma.ResponderError(w, http.StatusBadRequest, "el valor del pago debe ser mayor que cero")
 		return
 	}
 	if !mediosPago[sp.MedioPago] {
-		plataforma.ResponderError(w, http.StatusBadRequest, "medio_pago invalido")
+		plataforma.ResponderError(w, http.StatusBadRequest, "elige un medio de pago valido")
 		return
 	}
 	if sp.Estado == "" {
 		sp.Estado = "CONFIRMADO"
 	}
 	if sp.Estado != "CONFIRMADO" && sp.Estado != "PENDIENTE" {
-		plataforma.ResponderError(w, http.StatusBadRequest, "estado de pago invalido")
+		plataforma.ResponderError(w, http.StatusBadRequest, "el estado del pago debe ser confirmado o pendiente")
 		return
 	}
 	var fecha *time.Time
 	if sp.FechaPago != "" {
 		f, err := time.Parse("2006-01-02", sp.FechaPago)
 		if err != nil {
-			plataforma.ResponderError(w, http.StatusBadRequest, "fecha_pago invalida (usa AAAA-MM-DD)")
+			plataforma.ResponderError(w, http.StatusBadRequest, "la fecha del pago debe ir en formato AAAA-MM-DD")
 			return
 		}
 		fecha = &f
@@ -238,11 +238,11 @@ func (h *handlers) cambiarEstado(w http.ResponseWriter, r *http.Request, u plata
 		return
 	}
 	if sp.Estado == "" {
-		plataforma.ResponderError(w, http.StatusBadRequest, "falta el estado")
+		plataforma.ResponderError(w, http.StatusBadRequest, "elige un estado para el pedido")
 		return
 	}
 	if !EstadoValido(sp.Estado) {
-		plataforma.ResponderError(w, http.StatusBadRequest, "estado invalido")
+		plataforma.ResponderError(w, http.StatusBadRequest, "ese estado no es valido para un pedido")
 		return
 	}
 	sede, ok := plataforma.SedeDe(r, u)
@@ -285,18 +285,21 @@ type solicitudPedido struct {
 // validar revisa la solicitud sin tocar ningun otro servicio.
 func (sp solicitudPedido) validar() error {
 	if sp.IDCliente <= 0 {
-		return errors.New("falta id_cliente")
+		return errors.New("elige un cliente antes de crear el pedido")
 	}
-	if len(sp.Productos) == 0 || len(sp.Productos) > 50 {
-		return errors.New("el pedido debe tener entre 1 y 50 productos")
+	if len(sp.Productos) == 0 {
+		return errors.New("agrega al menos un producto")
+	}
+	if len(sp.Productos) > 50 {
+		return errors.New("un pedido no puede tener mas de 50 productos")
 	}
 	vistos := map[int]bool{}
 	for _, p := range sp.Productos {
 		if p.IDProducto <= 0 || p.Cantidad <= 0 || p.Cantidad > 10000 {
-			return fmt.Errorf("producto %d: cantidad invalida (%d)", p.IDProducto, p.Cantidad)
+			return fmt.Errorf("la cantidad del producto %d no es valida (debe estar entre 1 y 10.000)", p.IDProducto)
 		}
 		if vistos[p.IDProducto] {
-			return fmt.Errorf("el producto %d esta repetido", p.IDProducto)
+			return fmt.Errorf("el producto %d ya esta en el pedido", p.IDProducto)
 		}
 		vistos[p.IDProducto] = true
 	}
@@ -425,7 +428,7 @@ func (h *handlers) consultarCatalogo(r *http.Request, sp solicitudPedido, sede i
 		return d, err
 	}
 	if d.cliente.Estado != "ACTIVO" {
-		return d, fmt.Errorf("el cliente %d esta %s", d.cliente.ID, d.cliente.Estado)
+		return d, errors.New("ese cliente esta inactivo y no puede comprar")
 	}
 	return d, nil
 }

@@ -199,11 +199,11 @@ func (h *handlers) recibir(w http.ResponseWriter, r *http.Request, u plataforma.
 	cantidades := map[int]int{}
 	for _, l := range sp.Lineas {
 		if l.IDProducto <= 0 || l.CantidadRecibida < 0 {
-			plataforma.ResponderError(w, http.StatusBadRequest, "producto o cantidad invalida")
+			plataforma.ResponderError(w, http.StatusBadRequest, "revisa que el producto y la cantidad sean correctos")
 			return
 		}
 		if _, repetido := cantidades[l.IDProducto]; repetido {
-			plataforma.ResponderError(w, http.StatusBadRequest, "el producto "+strconv.Itoa(l.IDProducto)+" esta repetido")
+			plataforma.ResponderError(w, http.StatusBadRequest, "el producto "+strconv.Itoa(l.IDProducto)+" aparece dos veces en la lista")
 			return
 		}
 		cantidades[l.IDProducto] = l.CantidadRecibida
@@ -264,18 +264,22 @@ func (h *handlers) ingreso(w http.ResponseWriter, r *http.Request) {
 		plataforma.ResponderError(w, http.StatusBadRequest, "sede o almacen invalido")
 		return
 	}
-	if len(in.Lineas) == 0 || len(in.Lineas) > 200 {
-		plataforma.ResponderError(w, http.StatusBadRequest, "el ingreso debe tener entre 1 y 200 productos")
+	if len(in.Lineas) == 0 {
+		plataforma.ResponderError(w, http.StatusBadRequest, "agrega al menos un producto al ingreso")
+		return
+	}
+	if len(in.Lineas) > 200 {
+		plataforma.ResponderError(w, http.StatusBadRequest, "un ingreso no puede tener mas de 200 productos")
 		return
 	}
 	vistos := map[int]bool{}
 	for _, l := range in.Lineas {
 		if l.IDProducto <= 0 || l.Cantidad <= 0 {
-			plataforma.ResponderError(w, http.StatusBadRequest, "producto o cantidad invalida")
+			plataforma.ResponderError(w, http.StatusBadRequest, "revisa que el producto y la cantidad sean correctos")
 			return
 		}
 		if vistos[l.IDProducto] {
-			plataforma.ResponderError(w, http.StatusBadRequest, "el producto "+strconv.Itoa(l.IDProducto)+" esta repetido")
+			plataforma.ResponderError(w, http.StatusBadRequest, "el producto "+strconv.Itoa(l.IDProducto)+" aparece dos veces en el ingreso")
 			return
 		}
 		vistos[l.IDProducto] = true

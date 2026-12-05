@@ -25,9 +25,9 @@ var (
 	// ErrCompleta: una orden ya recibida no admite mas recepciones.
 	ErrCompleta = errors.New("la orden ya esta recibida")
 	// ErrProductoNoEnOrden: el producto no esta en el detalle de la orden.
-	ErrProductoNoEnOrden = errors.New("el producto no esta en la orden")
+	ErrProductoNoEnOrden = errors.New("ese producto no esta en la orden")
 	// ErrCantidadInvalida: la cantidad no es positiva o supera lo pendiente.
-	ErrCantidadInvalida = errors.New("cantidad invalida")
+	ErrCantidadInvalida = errors.New("cantidad no valida")
 )
 
 // Orden es una orden de compra con sus totales.
@@ -208,23 +208,23 @@ func (s *Servicio) CrearRecepcion(ctx context.Context, idOrden int, nr NuevaRece
 		}
 
 		if len(nr.Lineas) == 0 {
-			return fmt.Errorf("%w: la recepcion no tiene productos", ErrCantidadInvalida)
+			return fmt.Errorf("%w: agrega al menos un producto a la recepcion", ErrCantidadInvalida)
 		}
 		vistos := map[int]bool{}
 		for _, l := range nr.Lineas {
 			if l.IDProducto <= 0 || l.Cantidad <= 0 {
-				return fmt.Errorf("%w: producto o cantidad invalida", ErrCantidadInvalida)
+				return fmt.Errorf("%w: revisa que el producto y la cantidad sean correctos", ErrCantidadInvalida)
 			}
 			if vistos[l.IDProducto] {
-				return fmt.Errorf("%w: el producto %d esta repetido", ErrCantidadInvalida, l.IDProducto)
+				return fmt.Errorf("%w: el producto %d aparece dos veces en la recepcion", ErrCantidadInvalida, l.IDProducto)
 			}
 			vistos[l.IDProducto] = true
 			p, ok := pedido[l.IDProducto]
 			if !ok {
-				return fmt.Errorf("%w: producto %d", ErrProductoNoEnOrden, l.IDProducto)
+				return fmt.Errorf("%w (producto %d)", ErrProductoNoEnOrden, l.IDProducto)
 			}
 			if l.Cantidad > p.solicitada-p.recibida {
-				return fmt.Errorf("%w: el producto %d tiene %d pendientes y llegaron %d",
+				return fmt.Errorf("%w: del producto %d solo quedan %d pendientes y estas recibiendo %d",
 					ErrCantidadInvalida, l.IDProducto, p.solicitada-p.recibida, l.Cantidad)
 			}
 		}

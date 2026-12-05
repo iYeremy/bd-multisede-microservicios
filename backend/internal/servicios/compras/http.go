@@ -110,7 +110,7 @@ func (h *handlers) crearRecepcion(w http.ResponseWriter, r *http.Request, u plat
 	if sp.FechaRecepcion != "" {
 		f, err := time.Parse("2006-01-02", sp.FechaRecepcion)
 		if err != nil {
-			plataforma.ResponderError(w, http.StatusBadRequest, "fecha_recepcion invalida (usa AAAA-MM-DD)")
+			plataforma.ResponderError(w, http.StatusBadRequest, "la fecha de recepcion debe ir en formato AAAA-MM-DD")
 			return
 		}
 		fecha = &f
